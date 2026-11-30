@@ -222,6 +222,7 @@ class CSR1DDiff(CSR1D):
             self.tape.append(('kick', idx, L_kick))
         self.tp, Wt = self.op_kick(self.tp, None, rec, L_kick, self.lattice_params)
         self.wake_W = Wt.detach().cpu().numpy()
+        self.t_wake = (Wt, rec)              # the last kick's wake (eV/m) as a tensor, and its grid
         self._sync()
 
     def _geometry_t(self, geom, params):

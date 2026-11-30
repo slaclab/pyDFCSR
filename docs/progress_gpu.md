@@ -760,3 +760,83 @@ Test: `test_torch_backend.py::test_cuda_runs_are_bit_reproducible` (skipped with
 
 Note: runs on different GPUs, or with different torch/CUDA versions, can still differ at round-off;
 deterministic means the same machine and software give the same bits.
+
+## 17. Physics check of the gradients: steady-state CSR in one dipole (2026-11-30)
+
+**Why.** The finite-difference checks of §5–13 only show that the gradient is the derivative of the
+code's own forward map. They say nothing about whether that map has the right physics dependence.
+Here the reference is not the code: for a Gaussian bunch in steady state the 1D CSR wake is
+
+    <W> = -0.3505 N r_e mc^2 / (R^(2/3) sigma_z^(4/3))
+
+(the script integrates the Derbenev/Saldin formula and gets 0.35047), so at the exit of a long bend
+of fixed length L (R = L/theta) the logarithmic derivatives are exact numbers:
+d ln<W>/d ln sigma_z = -4/3, d ln<W>/d ln theta = +2/3, and d ln<W>/d ln sigma_x = 0 for a beam much
+thinner than sigma_z (R/sigma_z)^(1/3).
+
+**Setup** (`test/gpu_diff/dipole_physics.py`). A 0.2 m drift and one sector dipole, R = 10 m, L = 2 m =
+4.1 L_f, 2 m of prehistory. Gaussian beam from `BeamFromParams`: sigma_z = 50 um, eps_x = 1 pm with
+beta_x setting sigma_x, sigma_pz = 1e-5, 0.1 nC at 5 GeV. At this charge the beam does not change
+in the bend: R56 sigma_delta and R51 x, R52 x' move z by well under 1% of sigma_z. Observables: <W>_exit
+(the last kick's wake mesh averaged over the particles, MeV/m), and the total <dE>, which also
+contains the entrance transient and has no closed form here. Each slope is computed three ways:
+autodiff (structure frozen at the nominal run); central differences at +-1e-4 with the structure
+replayed (the same derivative AD computes); and a scan of independent runs at +-5%, each deciding
+its own frames, layout and refinement (the derivative of what the production code computes).
+
+**First result: the 2D code underestimates the wake of a very thin beam.** The coarse smoke test
+(sigma_x = 3.2 um) gave 2D slopes 5–13% off and <W> 0.89x the analytic value, while 1D was at
+0.3–0.7%. Forward only, 200k particles (`--conv`):
+
+| 2D, sigma_x = 3.2 um       | coarse | mid    | fine   |
+|----------------------------|--------|--------|--------|
+| <W>_exit / analytic        | 0.905  | 0.920  | 0.925  |
+
+The deposit's z smoothing (3 bins = 0.2 / 0.1 / 0.05 sigma_z) widens the bunch and lowers W by
+2.6 / 0.7 / 0.2%. With that taken out the ratio is 0.93 at every resolution, so the gap is not
+resolution. Nor is it reach: n_formation_length 1, 2, 4 at mid gives 0.9198, 0.9203, 0.9203. It
+depends on the beam width, which physically it should not, even 100x inside the thin limit (2.9 mm):
+
+| sigma_x [um] (mid, 200k)   | 1     | 3.2   | 10    | 30    |
+|----------------------------|-------|-------|-------|-------|
+| <W>_exit / analytic        | 0.825 | 0.920 | 0.989 | 0.985 |
+
+![dipole physics](../pyDFCSR_2D/test/benchmark_results/gpu_diff/dipole_physics.png)
+
+From 10 um up, 2D agrees with the steady state to about 1%, half of which is the smoothing bias.
+Below that the wake falls away: at sigma_x/sigma_z = 0.02 it is 18% low. 1D is unaffected (0.9998).
+The likely culprit is the ±∂ρ/∂x cancellation of the longitudinal integrand, whose amplification
+factor grows as the beam gets thinner (progress_cancellation.md). This was not investigated further
+here. It matters for real beams only when sigma_x/sigma_z is a few percent: BC20 and the chicane
+are far above that. **OPEN.**
+
+**The gradient check, sigma_x = 10 um, mid preset, 50k particles** (200k ran out of the 32 GB in
+the backward pass). 2D forward: <W>_exit = 0.987x analytic, 1D 0.996x.
+
+| d ln O / d ln p     | 2D AD    | 2D FD replayed | 2D scan  | 1D AD    | 1D scan  | analytic |
+|---------------------|----------|----------------|----------|----------|----------|----------|
+| <W>_exit, sigma_z   | -1.34051 | -1.34051       | -1.33337 | -1.32315 | -1.33244 | -1.33333 |
+| <W>_exit, theta     | +0.67285 | +0.67285       | +0.67686 | +0.66642 | +0.66607 | +0.66667 |
+| <W>_exit, sigma_x^2 | +0.00823 | +0.00823       | +0.00833 | -0.00111 | -0.00146 | 0        |
+| <dE>, sigma_z       | -1.41597 | -1.41597       | -1.40941 | -1.38170 | -1.39022 |          |
+| <dE>, theta         | +0.84451 | +0.84451       | +0.85051 | +0.77652 | +0.77983 |          |
+| <dE>, sigma_x^2     | +0.00225 | +0.00225       | +0.00221 | -0.00044 | -0.00072 |          |
+
+- **Autodiff = replayed FD to all printed digits**, as before: the backward pass is right.
+- **The frozen-structure gradient agrees with the scan of independent runs to 0.5–0.7%** (σz, θ),
+  in 2D and in 1D. The terms the frozen structure leaves out (frames, layout, refinement and bins
+  that move with the parameters) are below 1% here.
+- **Both agree with the analytic steady state:** 2D 0.5% (σz) and 0.9% (θ), 1D 0.8% and 0.04%. The
+  σx dependence is 0.008 in 2D (d ln W/d ln σx = 0.016), i.e. W changes 0.16% for a 10% wider beam;
+  the analytic value is 0.
+- The total <dE> slopes are steeper than -4/3 and +2/3 because of the entrance transient. 2D and 1D
+  differ there by 2.5% (σz) and 9% (θ), the 2D-vs-1D transient difference.
+- In the 3.2 um smoke test the 2D AD and scan slopes for θ differed by 13%; that was the thin-beam
+  deficit above, which varies with the parameters, not a gradient error.
+
+Cost: the 2D backward pass took 895 s against a 30 s forward pass (30x, and 26x in the coarse 20k
+smoke test, two backward passes for the two observables). This ratio is much larger than the
+chicane's (§9: 0.6x). Not yet profiled.
+
+Next: the thin-beam chicane, to see whether the 4.5x difference between the 1D and 2D chicane
+θ-gradients (§13) is physics.

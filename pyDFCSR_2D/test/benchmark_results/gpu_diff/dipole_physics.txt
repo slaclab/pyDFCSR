@@ -1,0 +1,78 @@
+
+=== dipole physics check [smoke] 2026-11-30 13:43: N = 20000, device cuda, R = 10.0 m, L = 2.0 m = 4.1 L_f, sigma_z = 50 um, sigma_x = 3.2 um, Q = 0.1 nC, scan h = 0.05
+  analytic steady-state <W> = -0.0368413 MeV/m (Derbenev sigma_x limit 2.92 mm)
+
+=== dipole physics check [smoke] 2026-11-30 13:43: N = 20000, device cuda, R = 10.0 m, L = 2.0 m = 4.1 L_f, sigma_z = 50 um, sigma_x = 3.2 um, Q = 0.1 nC, scan h = 0.05
+  analytic steady-state <W> = -0.0368413 MeV/m (Derbenev sigma_x limit 2.92 mm)
+
+=== dipole physics check [smoke] 2026-11-30 13:43: N = 20000, device cuda, R = 10.0 m, L = 2.0 m = 4.1 L_f, sigma_z = 50 um, sigma_x = 3.2 um, Q = 0.1 nC, scan h = 0.05
+  analytic steady-state <W> = -0.0368413 MeV/m (Derbenev sigma_x limit 2.92 mm)
+  [2d] forward 10 s, backward 259 s; <W>_exit at s = 2.200 m: -0.0329117 MeV/m (0.8933 x analytic), total <dE> = -58.0409 keV
+  [2d] d ln O / d ln p      AD (frozen)   scan (free)   AD/scan-1    exact
+  [2d]   <W>_exit, sigma_z         -1.39875     -1.36433     +2.5e-02     -1.33333
+  [2d]   <dE>,     sigma_z         -1.40773     -1.42250     -1.0e-02
+  [2d]   <W>_exit, theta           +0.70682     +0.62466     +1.3e-01     +0.66667
+  [2d]   <dE>,     theta           +0.81806     +0.83096     -1.6e-02
+  [2d]   <W>_exit, beta_x (=sx^2)  +0.07552     +0.06070     +2.4e-01     +0.00000
+  [2d]   <dE>,     beta_x (=sx^2)  -0.07538     +0.02969     -3.5e+00
+  [2d] scans 48 s
+  [1d] forward 1 s, backward 0 s; <W>_exit at s = 2.200 m: -0.0362559 MeV/m (0.9841 x analytic), total <dE> = -61.7002 keV
+  [1d] d ln O / d ln p      AD (frozen)   scan (free)   AD/scan-1    exact
+  [1d]   <W>_exit, sigma_z         -1.32443     -1.33487     -7.8e-03     -1.33333
+  [1d]   <dE>,     sigma_z         -1.38216     -1.38953     -5.3e-03
+  [1d]   <W>_exit, theta           +0.66853     +0.66858     -7.5e-05     +0.66667
+  [1d]   <dE>,     theta           +0.77385     +0.78083     -8.9e-03
+  [1d]   <W>_exit, beta_x (=sx^2)  +0.00002     +0.00002     -1.2e-01     +0.00000
+  [1d]   <dE>,     beta_x (=sx^2)  +0.00003     +0.00001     +9.5e-01
+  [1d] scans 2 s
+
+=== dipole physics check [conv] 2026-11-30 13:50: N = 200000, device cuda, R = 10.0 m, L = 2.0 m = 4.1 L_f, sigma_z = 50 um, sigma_x = 3.2 um, Q = 0.1 nC, scan h = 0.05, resolution coarse ((100, 150), (60, 100, 100), (8, 24))
+  analytic steady-state <W> = -0.0368413 MeV/m (Derbenev sigma_x limit 2.92 mm)
+  [conv 2d coarse] 15 s, 14 kicks: <W>_exit = -0.0333406 MeV/m (0.9050 x analytic), <dE> = -58.9432 keV
+  [conv 1d coarse] 2 s, 12 kicks: <W>_exit = -0.0368357 MeV/m (0.9998 x analytic), <dE> = -62.7417 keV
+  [conv 2d mid] 33 s, 14 kicks: <W>_exit = -0.0338884 MeV/m (0.9198 x analytic), <dE> = -59.8729 keV
+  [conv 2d fine] 122 s, 14 kicks: <W>_exit = -0.0340797 MeV/m (0.9250 x analytic), <dE> = -60.2169 keV
+
+=== dipole physics check [conv_nfl2] 2026-11-30 13:53: N = 200000, device cuda, R = 10.0 m, L = 2.0 m = 4.1 L_f, sigma_z = 50 um, sigma_x = 3.2 um, Q = 0.1 nC, scan h = 0.05, resolution coarse ((100, 150), (60, 100, 100), (8, 24)), n_fl 2
+  analytic steady-state <W> = -0.0368413 MeV/m (Derbenev sigma_x limit 2.92 mm)
+  [conv 2d mid] 33 s, 14 kicks: <W>_exit = -0.0339056 MeV/m (0.9203 x analytic), <dE> = -60.0447 keV
+
+=== dipole physics check [conv_nfl4] 2026-11-30 13:53: N = 200000, device cuda, R = 10.0 m, L = 2.0 m = 4.1 L_f, sigma_z = 50 um, sigma_x = 3.2 um, Q = 0.1 nC, scan h = 0.05, resolution coarse ((100, 150), (60, 100, 100), (8, 24)), n_fl 4
+  analytic steady-state <W> = -0.0368413 MeV/m (Derbenev sigma_x limit 2.92 mm)
+  [conv 2d mid] 33 s, 14 kicks: <W>_exit = -0.0339055 MeV/m (0.9203 x analytic), <dE> = -60.0452 keV
+
+=== dipole physics check [conv_sx1e-6] 2026-11-30 14:07: N = 200000, device cuda, R = 10.0 m, L = 2.0 m = 4.1 L_f, sigma_z = 50 um, sigma_x = 1 um, Q = 0.1 nC, scan h = 0.05, resolution coarse ((100, 150), (60, 100, 100), (8, 24)), n_fl 1
+  analytic steady-state <W> = -0.0368413 MeV/m (Derbenev sigma_x limit 2.92 mm)
+  [conv 2d mid] 35 s, 14 kicks: <W>_exit = -0.0303845 MeV/m (0.8247 x analytic), <dE> = -50.102 keV
+
+=== dipole physics check [conv_sx1e-5] 2026-11-30 14:07: N = 200000, device cuda, R = 10.0 m, L = 2.0 m = 4.1 L_f, sigma_z = 50 um, sigma_x = 10 um, Q = 0.1 nC, scan h = 0.05, resolution coarse ((100, 150), (60, 100, 100), (8, 24)), n_fl 1
+  analytic steady-state <W> = -0.0368413 MeV/m (Derbenev sigma_x limit 2.92 mm)
+  [conv 2d mid] 33 s, 14 kicks: <W>_exit = -0.0364278 MeV/m (0.9888 x analytic), <dE> = -61.5093 keV
+
+=== dipole physics check [conv_sx3e-5] 2026-11-30 14:08: N = 200000, device cuda, R = 10.0 m, L = 2.0 m = 4.1 L_f, sigma_z = 50 um, sigma_x = 30 um, Q = 0.1 nC, scan h = 0.05, resolution coarse ((100, 150), (60, 100, 100), (8, 24)), n_fl 1
+  analytic steady-state <W> = -0.0368413 MeV/m (Derbenev sigma_x limit 2.92 mm)
+  [conv 2d mid] 31 s, 14 kicks: <W>_exit = -0.036282 MeV/m (0.9848 x analytic), <dE> = -61.2921 keV
+
+=== dipole physics check [sx10_mid] 2026-11-30 14:09: N = 200000, device cuda, R = 10.0 m, L = 2.0 m = 4.1 L_f, sigma_z = 50 um, sigma_x = 10 um, Q = 0.1 nC, scan h = 0.05, resolution mid ((150, 300), (100, 200, 200), (12, 40)), n_fl 1
+  analytic steady-state <W> = -0.0368413 MeV/m (Derbenev sigma_x limit 2.92 mm)
+
+=== dipole physics check [sx10_mid] 2026-11-30 14:18: N = 50000, device cuda, R = 10.0 m, L = 2.0 m = 4.1 L_f, sigma_z = 50 um, sigma_x = 10 um, Q = 0.1 nC, scan h = 0.05, resolution mid ((150, 300), (100, 200, 200), (12, 40)), n_fl 1
+  analytic steady-state <W> = -0.0368413 MeV/m (Derbenev sigma_x limit 2.92 mm)
+  [2d] forward 30 s, backward 895 s; <W>_exit at s = 2.200 m: -0.0363621 MeV/m (0.9870 x analytic), total <dE> = -61.3635 keV
+  [2d] d ln O / d ln p      AD (frozen)   FD replayed   scan (free)   AD/scan-1    exact
+  [2d]   <W>_exit, sigma_z         -1.34051     -1.34051     -1.33337     +5.4e-03     -1.33333
+  [2d]   <dE>,     sigma_z         -1.41597     -1.41597     -1.40941     +4.7e-03
+  [2d]   <W>_exit, theta           +0.67285     +0.67285     +0.67686     -5.9e-03     +0.66667
+  [2d]   <dE>,     theta           +0.84451     +0.84451     +0.85051     -7.0e-03
+  [2d]   <W>_exit, beta_x (=sx^2)  +0.00823     +0.00823     +0.00833     -1.3e-02     +0.00000
+  [2d]   <dE>,     beta_x (=sx^2)  +0.00225     +0.00225     +0.00221     +1.9e-02
+  [2d] scans 255 s
+  [1d] forward 1 s, backward 1 s; <W>_exit at s = 2.200 m: -0.0366964 MeV/m (0.9961 x analytic), total <dE> = -62.543 keV
+  [1d] d ln O / d ln p      AD (frozen)   FD replayed   scan (free)   AD/scan-1    exact
+  [1d]   <W>_exit, sigma_z         -1.32315     -1.32316     -1.33244     -7.0e-03     -1.33333
+  [1d]   <dE>,     sigma_z         -1.38170     -1.38169     -1.39022     -6.1e-03
+  [1d]   <W>_exit, theta           +0.66642     +0.66642     +0.66607     +5.2e-04     +0.66667
+  [1d]   <dE>,     theta           +0.77652     +0.77652     +0.77983     -4.2e-03
+  [1d]   <W>_exit, beta_x (=sx^2)  -0.00111     -0.00111     -0.00146     -2.4e-01     +0.00000
+  [1d]   <dE>,     beta_x (=sx^2)  -0.00044     -0.00044     -0.00072     -4.0e-01
+  [1d] scans 6 s
