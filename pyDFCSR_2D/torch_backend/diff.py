@@ -73,6 +73,8 @@ class CSR2DDiff(CSR2D):
 
     def __init__(self, input_file, coords=None, params=None, device='cpu', structure=None,
                  checkpoint=False, segment=None):
+        from . import deterministic
+        deterministic(True)                 # before the first deposit; the configured value below
         self.device = torch.device(device)
         self.checkpoint = bool(checkpoint)
         # segment = k: record the run on a tape and keep the beam only every k tracking steps (and
@@ -96,6 +98,8 @@ class CSR2DDiff(CSR2D):
         self._ele = None
         super().__init__(input_file=input_file, parallel=False)
         self.beam.track = self._track
+        from . import deterministic
+        deterministic(self.CSR_params.torch_deterministic)
 
     # ------------------------------------------------------------------ beam
     def _sync(self):

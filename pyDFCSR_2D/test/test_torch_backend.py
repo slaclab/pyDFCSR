@@ -163,3 +163,17 @@ def test_device_deposit_matches_numpy(frame):
     if frame != 'rms':
         assert a.window == b.window and a.sz_used == b.sz_used
         assert abs(a.res_z - b.res_z) <= 1e-12 * a.res_z
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason='no CUDA device')
+def test_cuda_runs_are_bit_reproducible():
+    """Two identical GPU runs (torch backend, device deposit, GPU bands, x' refinement): bit-identical
+    with CSR_computation.torch_deterministic (the default). Without it, atomic adds in varying order
+    differed at round-off from the first kick and by ~6e-6 once a refinement choice flipped."""
+    import make_golden_2d
+    dep = {'frame': 'quantile', 'zbins': 128, 'smoothing_sigma_z': 1.5}
+    csr = {'backend': 'torch', 'device': 'cuda', 'torch_bands': True, 'torch_deposit': True,
+           'mesh_mode': 'charge', 'mesh_x_quantile': 0.01, 'mesh_z_quantile': 0.001}
+    integ = {'near_adapt': True, 'near_adapt_x': True}
+    a, b = (make_golden_2d.run_case(dep, csr, extra_integ=integ) for _ in range(2))
+    assert [k for k in a if not np.array_equal(a[k], b[k])] == []

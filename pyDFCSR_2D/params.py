@@ -161,6 +161,7 @@ CSR_DEFAULTS = {
     'torch_compile': (False, bool),                # torch.compile the integrand (fused kernels; needs a C compiler + CUDA headers)
     'torch_bands': (False, bool),                  # the layout's band solves on the torch device too
     'torch_deposit': (False, bool),                # the snapshots' deposit (get_DF) on the torch device
+    'torch_deterministic': (True, bool),           # bit-reproducible GPU runs (torch deterministic algorithms, ~10%)
 }
 
 

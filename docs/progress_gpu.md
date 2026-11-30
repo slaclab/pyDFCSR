@@ -730,3 +730,33 @@ them repeated.
 The kicks' remaining CPU overhead is ~0.6 s per kick, mostly the diagnostics and Python. The wake
 evaluation is now 3.7 of the 4.5 s per kick, and its largest part is the x′ refinement rounds
 (1.8 s).
+
+## 16. Bit-reproducible GPU runs (2026-11-30)
+
+**The problem.** Two identical 1e6-particle BC20 runs gave ⟨ΔE⟩ −2815.86 and −2814.64 keV (§10). On
+the golden case (torch backend, device deposit, GPU bands, quantile frame, `near_adapt` + x′
+refinement) the same happens on a small scale:
+- two runs already differ at round-off from the first kick (7e-15 in dE_0);
+- at kick 4 the difference jumps to 6e-6 of the wake, where the round-off flips a discrete choice
+  (an x′-refinement selection; history thinning is the other candidate).
+
+**The cause.** CUDA's scatter operations (`index_add` and the like, in the deposit and in the
+evaluator's sums to points) use atomic additions, whose order changes from run to run.
+
+**The fix.** `torch.use_deterministic_algorithms(True)` switches them to order-fixed
+implementations. Every operation the backend uses has one, so none raised an error. With it, two
+golden runs are bit-identical (0 of 36 arrays differ), with or without `torch_compile`.
+- `CSR_computation.torch_deterministic` is on by default. `CSR2D.parse_input` applies it for the
+  torch backend; `CSR2DDiff` and `CSR1DDiff` apply it before their first deposit.
+- `torch_backend/__init__.py` sets `CUBLAS_WORKSPACE_CONFIG=:4096:8` (deterministic cuBLAS for the
+  fits' matrix products) when the backend is imported, before CUDA initialises cuBLAS.
+
+**Results:**
+- **BC20, 1e6 particles:** two runs to s = 3 m have bit-identical final beams (max |diff| 0).
+- **Cost:** golden 12×160 mesh compiled, 17.5 → 19.2 s (+10%); BC20 first 20 m, 672 → 702 s (+4.5%;
+  kicks 4.51 → 4.70 s, snapshots 0.020 → 0.023 s).
+
+Test: `test_torch_backend.py::test_cuda_runs_are_bit_reproducible` (skipped without CUDA).
+
+Note: runs on different GPUs, or with different torch/CUDA versions, can still differ at round-off;
+deterministic means the same machine and software give the same bits.

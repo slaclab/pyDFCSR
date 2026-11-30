@@ -157,6 +157,8 @@ class CSR1DDiff(CSR1D):
                  checkpoint=False, segment=None, deposit='cic'):
         if deposit not in ('cic', 'histogram'):
             raise ValueError(f"deposit must be 'cic' or 'histogram', got {deposit!r}")
+        from . import deterministic
+        deterministic(True)                 # before the first deposit; the configured value below
         self.device = torch.device(device)
         self.checkpoint = bool(checkpoint)
         self.segment = int(segment) if segment else None
@@ -169,6 +171,8 @@ class CSR1DDiff(CSR1D):
         self._ele = None
         super().__init__(input_file=input_file)
         p = self.beam.particle
+        from . import deterministic
+        deterministic(self.CSR_params.torch_deterministic)
         c = coords
         if c is None:
             c = torch.as_tensor(np.stack([p.x, p.px, p.y, p.py, p.z, p.pz]), dtype=F64)

@@ -186,6 +186,9 @@ class CSR2D(WakeMixin, LayoutMixin, BandsMixin, IBPMixin):
             self.CSR_params = CSR_params(input['CSR_computation'])
         else:
             self.CSR_params = CSR_params()
+        if self.CSR_params.backend == 'torch':
+            from .torch_backend import deterministic
+            deterministic(self.CSR_params.torch_deterministic)
 
     def _resolve_auto_frame(self):
         """
