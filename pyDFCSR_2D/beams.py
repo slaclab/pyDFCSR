@@ -134,7 +134,7 @@ class Beam():
         self.update_status()
   #  @profile
     def apply_wakes(self, dE_dct, x_kick, xrange, zrange, step_size, transverse_on, x_shift=None,
-                    clamp_x=False, clamp_z=False):
+                    clamp_x=False, clamp_z=False, device=None):
         # Todo: add options for transverse or longitudinal kick only
         # x_shift: per-particle offset subtracted from x_transform, matching a wake mesh
         # that follows a curved ridge (CSR2D._mesh_ridge); None = the straight mesh
@@ -144,6 +144,10 @@ class Beam():
         if clamp_x:
             xt = np.clip(xt, xrange[0], xrange[-1])
         zz = np.clip(self.z, zrange[0], zrange[-1]) if clamp_z else self.z    # mesh_z_quantile: edge kick beyond
+        if device is not None:
+            # the torch backend: the same bilinear lookup on the device (scipy's index search on
+            # 1e6 particles was 0.11 s per kick); equal to RegularGridInterpolator to round-off
+            return self._apply_wakes_torch(dE_dct, x_kick, xrange, zrange, step_size, transverse_on, xt, zz, device)
         dE_E1 = step_size * dE_dct * 1e6 / self.init_energy  # self.energy in eV
         interp = RegularGridInterpolator((xrange, zrange), dE_E1, fill_value=0.0, bounds_error=False)
         dE_Es = interp(np.array([xt, zz]).T)
@@ -165,6 +169,21 @@ class Beam():
                                  self.particle.z, pz_new,
                                  self.particle.s, self.particle.p0c, self.particle.mc2)
 
+        self.update_status()
+
+    def _apply_wakes_torch(self, dE_dct, x_kick, xrange, zrange, step_size, transverse_on, xt, zz, device):
+        import torch
+        from .torch_backend.diff import bilinear
+        dev = torch.device(device)
+        T = lambda a: torch.as_tensor(np.ascontiguousarray(a, dtype=np.float64), dtype=torch.float64, device=dev)
+        xr, zr, xq, zq = T(xrange), T(zrange), T(xt), T(zz)
+        dE = bilinear(xr, zr, T(step_size * dE_dct * 1e6 / self.init_energy), xq, zq).cpu().numpy()
+        pz_new = self.particle.pz + dE
+        px_new = self.particle.px
+        if transverse_on:
+            px_new = px_new + bilinear(xr, zr, T(step_size * x_kick * 1e6 / self.init_energy), xq, zq).cpu().numpy()
+        self.particle = Particle(self.particle.x, px_new, self.particle.y, self.particle.py,
+                                 self.particle.z, pz_new, self.particle.s, self.particle.p0c, self.particle.mc2)
         self.update_status()
 
     @property
@@ -231,17 +250,34 @@ class Beam():
 
 
 
+    def _cached(self, key, fn):
+        """
+        fn() cached for the current particle set. Tracking and kicks replace self.particle (a new
+        Particle object), so a cache keyed on that object is never stale, and the values are the
+        same as recomputing them: update_status, the wake mesh, the vx fit and the kick lookup used
+        to redo the all-particle tilt fit several times per step (~30 ms each at 1e6 particles).
+        """
+        c = self.__dict__.get('_moment_cache')
+        if c is None or c[0] is not self.particle:
+            c = (self.particle, {})
+            self.__dict__['_moment_cache'] = c
+        if key not in c[1]:
+            c[1][key] = fn()
+        return c[1][key]
+
+    def __getstate__(self):
+        return {k: v for k, v in self.__dict__.items() if k != '_moment_cache'}
+
     @property
     def slope(self):
-        p = np.polyfit(self.z, self.x, deg=1)
-        return p
+        return self._cached('slope', lambda: np.polyfit(self.z, self.x, deg=1))
 
     @property
     def x_transform(self):
         """
         :return: x coordinates after removing the x-z chirp
         """
-        return self.x - np.polyval(self.slope, self.z)
+        return self._cached('x_transform', lambda: self.x - np.polyval(self.slope, self.z))
 
     @property
     def sigma_x_transform(self):

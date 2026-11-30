@@ -81,7 +81,7 @@ class CSR2D(WakeMixin, LayoutMixin, BandsMixin, IBPMixin):
 
     def __getstate__(self):
         # the torch evaluator holds device tensors and a back reference; it is rebuilt on demand
-        return {k: v for k, v in self.__dict__.items() if k != '_torch_wake'}
+        return {k: v for k, v in self.__dict__.items() if k not in ('_torch_wake', '_ridge_cache')}
 
     def __setstate__(self, state):
         self.__dict__.update(self.BEND_STATE)
@@ -673,6 +673,10 @@ class CSR2D(WakeMixin, LayoutMixin, BandsMixin, IBPMixin):
         self.DF_tracker.build_interpolant()
         self._check_retention()
 
+    def _torch_device(self):
+        """The torch device for the particle-level work of the torch backend (None: numpy)."""
+        return self.CSR_params.device if self.CSR_params.backend == 'torch' else None
+
     def _deposit(self):
         """The tracker's get_DF of the beam; on the torch device with CSR_computation.torch_deposit."""
         b = self.beam
@@ -721,7 +725,8 @@ class CSR2D(WakeMixin, LayoutMixin, BandsMixin, IBPMixin):
                                   self.CSR_params.transverse_on,
                                   x_shift=self._mesh_ridge(self.beam.z),
                                   clamp_x=self.CSR_params.mesh_x_quantile is not None,
-                                  clamp_z=self.CSR_params.mesh_z_quantile is not None)
+                                  clamp_z=self.CSR_params.mesh_z_quantile is not None,
+                                  device=self._torch_device())
             self._s_last_kick = self.beam.position
         wb = self.CSR_params.write_beam
         if wb == 'all' or (isinstance(wb, list) and step_count in wb):
@@ -754,13 +759,21 @@ class CSR2D(WakeMixin, LayoutMixin, BandsMixin, IBPMixin):
         tr = self.DF_tracker
         if not (tr.curvature and tr.sigma_z):
             return np.zeros_like(np.asarray(z, dtype=float))
+        # the mesh and the kick lookup both ask for the ridge at the beam's z: computed once per
+        # (particle set, snapshot); the same values as recomputing (cache on the beam's object)
+        key = (id(z), tr.t, tr.z_bar, tr.sigma_z, tr.sigma_xi, tr.curv_c2, tr.curv_c3)
+        hit = getattr(self, '_ridge_cache', None)
+        if hit is not None and hit[0] == key and hit[1] is z:
+            return hit[2]
         from .deposit_smooth import _curv_g_vec
         w = (np.asarray(z, dtype=float) - tr.z_bar) / tr.sigma_z
         if tr.frame in ('quantile', 'peak'):
             # tail particles lie outside the window; continuing g linearly there would
             # throw mesh rows (and the kick lookup) far off the beam. Hold it at the edge.
             w = np.clip(w, tr.w_start, tr.w_end)
-        return tr.sigma_xi * _curv_g_vec(tr.curv_c2, tr.curv_c3, w, tr.curv_zlim)
+        r = tr.sigma_xi * _curv_g_vec(tr.curv_c2, tr.curv_c3, w, tr.curv_zlim)
+        self._ridge_cache = (key, z, r)
+        return r
 
     def get_CSR_mesh(self):
         """
@@ -862,6 +875,16 @@ class CSR2D(WakeMixin, LayoutMixin, BandsMixin, IBPMixin):
         windowed source density -- and so its vx -- is zero.
         """
         b = self.beam
+        dev = self._torch_device()
+        if dev is not None:
+            # the same least-squares fit by its normal equations on the device (1e6 x 5 lstsq: 0.05 s)
+            import torch
+            T = lambda a: torch.as_tensor(np.ascontiguousarray(a, dtype=np.float64), dtype=torch.float64, device=dev)
+            wq = ((T(b.z) - b.mean_z) / b.sigma_z).clamp(-3.0, 3.0)
+            A = torch.stack([torch.ones_like(wq), T(b.x_transform), wq, wq ** 2, wq ** 3], dim=1)
+            c = torch.linalg.solve(A.T @ A, A.T @ T(b.px)).cpu().numpy()
+            self._beam_vx = (c, b.mean_z, b.sigma_z, np.array(b.slope))
+            return
         w = (b.z - b.mean_z) / b.sigma_z
         wq = np.clip(w, -3.0, 3.0)
         A = np.column_stack([np.ones(w.size), b.x_transform, wq, wq ** 2, wq ** 3])
@@ -891,7 +914,7 @@ class CSR2D(WakeMixin, LayoutMixin, BandsMixin, IBPMixin):
             self.quantile_log = []
         geom = self._geom1d.at(self.beam.position, self.lattice.current_element)
         fwhm = peak_fwhm(z)
-        frac_loss, frac_field = dropped_wake_fraction(z, T, geom)
+        frac_loss, frac_field = dropped_wake_fraction(z, T, geom, device=self._torch_device())
         res_z, _ = self._deposition_resolution()
         zr = np.asarray(self.CSR_zrange)
         h_mesh = np.diff(zr)

@@ -693,3 +693,40 @@ the run, and the next items there are:
 
 Test: `test_torch_backend.py::test_device_deposit_matches_numpy` (rms, quantile with adaptive
 smoothing, peak with the FWHM cap; CPU device). Full suite: 230 passed.
+
+## 15. Per-kick CPU work on the particles (2026-11-30)
+
+After §14, ~0.83 s per BC20 kick was CPU work on all 1e6 particles: wake-mesh construction 0.34 s,
+kick application 0.29 s, the windowed-frame diagnostics 0.20 s. It was mostly numpy passes, some of
+them repeated.
+
+**Bit-identical fixes (numba path too):**
+- **The beam's tilt fit (`slope`) and `x_transform` are cached per particle set** (`Beam._cached`,
+  keyed on the `Particle` object, which tracking and kicks replace). Before, one `update_status`
+  ran the all-particle `polyfit` twice (for `slope` and inside `sigma_x_transform`), and the mesh,
+  the vx fit and the kick lookup each ran it again.
+- **The ridge offset σξ·g(w) is cached** per (particle set, snapshot). The mesh and the kick lookup
+  each computed it (60 ms each).
+- **Proof:** the golden runs, rms and quantile/charge-mesh/`near_adapt`, are bit-identical to the
+  previous commit (all 72 arrays, `array_equal`, compared through a temporary worktree of HEAD),
+  and MPI equals serial.
+
+**Torch backend only (equal to round-off):**
+- the kick lookup (`Beam.apply_wakes(device=)`, the bilinear lookup of the differentiable run
+  instead of scipy's `RegularGridInterpolator`, whose index search was 0.11 s);
+- the beam-wide vx fit of the observer velocity (normal equations on the device);
+- the diagnostics' interpolation of the 1D wakes to every particle
+  (`dropped_wake_fraction(device=)`).
+
+**Result** (first 20 m of BC20):
+
+| | before | after |
+|---|---|---|
+| mesh construction | 0.34 s | 0.15 s per kick |
+| kick application | 0.23 s | 0.045 s per kick |
+| tracking (`update_status`) | 0.035 s | 0.028 s per step |
+| **run** | 739 s | **672 s** (1066 s before §14) |
+
+The kicks' remaining CPU overhead is ~0.6 s per kick, mostly the diagnostics and Python. The wake
+evaluation is now 3.7 of the 4.5 s per kick, and its largest part is the x′ refinement rounds
+(1.8 s).
