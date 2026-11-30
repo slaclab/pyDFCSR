@@ -134,3 +134,32 @@ def test_torch_band_solver_reproduces_the_layout():
             for (alo, ahi), (blo, bhi) in zip(ra['bands'], rb['bands']):
                 scale = max(np.abs(alo).max(), np.abs(ahi).max(), 1e-300)     # dead bands have zero width
                 assert np.abs(alo - blo).max() <= 1e-10 * scale and np.abs(ahi - bhi).max() <= 1e-10 * scale
+
+
+@pytest.mark.parametrize('frame', ['rms', 'quantile', 'peak'])
+def test_device_deposit_matches_numpy(frame):
+    """torch_backend.deposit_device.get_DF_device (CSR_computation.torch_deposit) against the numpy
+    get_DF: the tracker's fields and frame to round-off, the window identical (CPU device here)."""
+    import copy
+    from pyDFCSR_2D.deposit_smooth import DF_tracker_comoving
+    from pyDFCSR_2D.torch_backend.deposit_device import get_DF_device
+    rng = np.random.default_rng(2)
+    z = np.r_[rng.normal(0, 30e-6, 20000), rng.normal(10e-6, 2e-6, 20000)]
+    x = 1e-5 * rng.normal(size=z.size) + 0.3 * z
+    px = 1e-5 * rng.normal(size=z.size) + 2 * x
+    kw = dict(xbins=64, zbins=300, smoothing_sigma=2.0, velocity_threshold=1000, curvature=True, frame=frame)
+    if frame == 'peak':
+        kw['smoothing_res_fwhm'] = 0.1
+    if frame == 'quantile':
+        kw['smoothing_adaptive'] = True
+    a = DF_tracker_comoving(kw)
+    b = copy.deepcopy(a)
+    a.get_DF(x=x, z=z, px=px, t=0.0)
+    get_DF_device(b, x, z, px, 0.0, 'cpu')
+    for k in ('density', 'density_u', 'density_w', 'vx', 'vx_u'):
+        assert np.abs(getattr(a, k) - getattr(b, k)).max() <= 1e-10 * np.abs(getattr(a, k)).max(), k
+    for k in ('z_bar', 'sigma_xi', 'sigma_z', 'curv_c2', 'curv_c3'):
+        assert abs(getattr(a, k) - getattr(b, k)) <= 1e-10 * abs(getattr(a, k)) + 1e-30, k
+    if frame != 'rms':
+        assert a.window == b.window and a.sz_used == b.sz_used
+        assert abs(a.res_z - b.res_z) <= 1e-12 * a.res_z

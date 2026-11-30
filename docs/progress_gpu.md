@@ -647,3 +647,49 @@ chicane 2D loses 4× more energy than 1D in B3–D3, where the compressed bunch 
 of the gradient would show where the two models' sensitivities part.
 
 Tests: `test_torch_diff.py::test_csr1d_diff_wakes_match_csr1d`, `::test_csr1d_diff_gradients`.
+
+## 14. Profiling BC20 on the GPU, and the deposit on the device (2026-11-30)
+
+**Profile** (`test/gpu_diff/profile_bc20.py`): timing wrappers around every stage, with the GPU
+synchronised at each boundary; Indranil's `b176_v2` on the GPU settings of §12, the first 20 m
+(118 kicks, 1066 s).
+
+| stage | total | per kick or snapshot |
+|---|---|---|
+| kicks | 608 s (57%) | 5.15 s |
+| … x′ refinement rounds (GPU) | 222 s | 1.88 s |
+| … layout | 151 s | 1.28 s (near-adapt batch 0.62, GPU band solves 0.20) |
+| … base evaluation pass | 59 s | 0.50 s |
+| … wake-mesh construction (numpy, all particles) | 40 s | 0.34 s |
+| … kick application (scipy, all particles) | 27 s | 0.23 s |
+| … polar patch | 17 s | 0.14 s |
+| snapshot deposits (`get_DF`, numpy/numba, 1e6 particles) | 350 s (33%) | 0.51 s |
+| tracking | 87 s (8%) | 0.035 s per step |
+
+**The deposit.** One `get_DF` of the 1e6-particle BC20 beam costs 0.555 s. Its two B-spline
+deposits are only 0.063 s of that; the rest is numpy passes over the particle arrays: masks, window
+weights, the curvature shift, column stacks, lstsq, quantiles.
+
+**On the device.** `CSR_computation.torch_deposit: true` (`torch_backend/deposit_device.py`) keeps
+the structural decisions in numpy, with the same code as `get_DF`: the quantile window, the peak
+window and its rate limiter, the smoothing cap, and the adaptive-smoothing weights. The adaptive
+weights are computed from the device's raw deposited density through a callback. The deposit, the
+fits, the smoothing and the derivatives are `get_DF_rms` / `get_DF_windowed` in torch. The results
+go into the tracker as `get_DF` would write them: fields, frame, window, f_window, res_z, and the
+clip and edge checks. `CSR2D._deposit` picks the path for both the initial and every later
+snapshot.
+
+| frame | numpy | GPU | fields | frame scalars |
+|---|---|---|---|---|
+| quantile | 0.563 s | **0.094 s** | ≤ 4e-12 | ≤ 1e-13, window identical |
+| peak | 0.529 s | 0.155 s | ≤ 1e-13 | ≤ 5e-14 |
+| rms | 0.476 s | 0.037 s | ≤ 1e-11 | ≤ 1e-10 |
+
+The first 20 m of BC20 take **739 s instead of 1066 s**: snapshots 350 → 50 s. Kicks are now 79% of
+the run, and the next items there are:
+- the CPU work on all particles per kick: mesh construction 0.34 s, kick application 0.23 s,
+  diagnostics ~0.65 s;
+- then the x′ refinement (1.8 s).
+
+Test: `test_torch_backend.py::test_device_deposit_matches_numpy` (rms, quantile with adaptive
+smoothing, peak with the FWHM cap; CPU device). Full suite: 230 passed.

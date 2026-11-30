@@ -222,7 +222,7 @@ class CSR2D(WakeMixin, LayoutMixin, BandsMixin, IBPMixin):
         """
         if self.DF_tracker.frame == 'auto':
             self._resolve_auto_frame()
-        self.DF_tracker.get_DF(x=self.beam.x, z=self.beam.z, px=self.beam.px, t=self.beam.position)
+        self._deposit()
         self.DF_tracker.append_DF()
         self.DF_tracker.append_interpolant(formation_length=float('inf'),
                                            n_formation_length=self.integration_params.n_formation_length)
@@ -664,7 +664,7 @@ class CSR2D(WakeMixin, LayoutMixin, BandsMixin, IBPMixin):
 
     def _record_snapshot(self):
         """Deposit the beam, append it to the history, truncate the history and rebuild the interpolant."""
-        self.DF_tracker.get_DF(x=self.beam.x, z=self.beam.z, px=self.beam.px, t=self.beam.position)
+        self._deposit()
         self.DF_tracker.append_DF()
         self._thin_drift_history()
         self.DF_tracker.append_interpolant(formation_length=self.formation_length,
@@ -672,6 +672,15 @@ class CSR2D(WakeMixin, LayoutMixin, BandsMixin, IBPMixin):
                                            min_start_time=self._retention_floor())
         self.DF_tracker.build_interpolant()
         self._check_retention()
+
+    def _deposit(self):
+        """The tracker's get_DF of the beam; on the torch device with CSR_computation.torch_deposit."""
+        b = self.beam
+        if self.CSR_params.backend == 'torch' and self.CSR_params.torch_deposit:
+            from .torch_backend.deposit_device import get_DF_device
+            get_DF_device(self.DF_tracker, b.x, b.z, b.px, b.position, self.CSR_params.device)
+        else:
+            self.DF_tracker.get_DF(x=b.x, z=b.z, px=b.px, t=b.position)
 
     def _drift_cutoff_reached(self, distance_in_element, is_kick):
         """

@@ -258,15 +258,17 @@ def get_DF_rms(tr, x, z, px):
         vx_du = vx_du + vx_coef[1]
     fields = (density_smooth, density_du, density_dw, vx_smooth, vx_du)
     frame = dict(poly_coeffs=poly, xi_bar=xi_bar, z_bar=z_bar, sigma_xi=sigma_xi, sigma_z=sigma_z,
-                 curv_c2=c2, curv_c3=c3, vx_coef=vx_coef)
+                 curv_c2=c2, curv_c3=c3, vx_coef=vx_coef, captured=density.sum() * tr.delta_u * tr.delta_w)
     return fields, frame
 
 
-def get_DF_windowed(tr, x, z, px, st):
+def get_DF_windowed(tr, x, z, px, st, adaptive_fn=None):
     """
     DF_tracker_comoving._get_DF_quantile (frames 'quantile' and 'peak') with torch tensors; st is
     window_structure(tr) of the numpy deposit of the same particles (or a replayed one). Same
-    returns as get_DF_rms; the frame dict also carries f_window.
+    returns as get_DF_rms; the frame dict also carries f_window and `captured` (the deposited
+    charge). adaptive_fn(raw density as numpy) -> (levels, W, sz_peak): the adaptive-smoothing
+    weights decided now (st['adaptive'] is then ignored; the frame carries sz_peak).
     """
     if tr.poly_degree != 1:
         raise NotImplementedError('torch get_DF: poly_degree 1 only')
@@ -320,8 +322,12 @@ def get_DF_windowed(tr, x, z, px, st):
 
     du, dw, sx, sz = tr.delta_u, tr.delta_w, tr.smoothing_sigma, st['sz']
     epsilon = f_window * (1.0 / (2.0 * np.pi)) / tr.velocity_threshold
-    if st['adaptive'] is not None:
-        levels, W = st['adaptive']
+    adaptive, sz_peak = st['adaptive'], sz
+    if adaptive_fn is not None:
+        levels, W, sz_peak = adaptive_fn(density.detach().cpu().numpy())
+        adaptive = (levels, W) if levels is not None else None
+    if adaptive is not None:
+        levels, W = adaptive
         density_smooth, density_du, density_dw = smooth_levels(density, du, dw, sx, levels, W)
         rho_vx_smooth = smooth_levels(vx_weighted, du, dw, sx, levels, W, want=(True, False, False))[0]
         vx_smooth = rho_vx_smooth / (density_smooth.clamp(min=0.0) + epsilon)
@@ -342,5 +348,6 @@ def get_DF_windowed(tr, x, z, px, st):
     fields = (density_smooth, density_du, density_dw, vx_smooth, vx_du)
     frame = dict(poly_coeffs=poly, xi_bar=xi_bar, z_bar=torch.tensor(z_bar, dtype=F64, device=dev),
                  sigma_xi=sigma_xi, sigma_z=torch.tensor(sigma_z, dtype=F64, device=dev),
-                 curv_c2=c2, curv_c3=c3, vx_coef=vx_coef, f_window=f_window)
+                 curv_c2=c2, curv_c3=c3, vx_coef=vx_coef, f_window=f_window,
+                 captured=density.sum() * tr.delta_u * tr.delta_w, sz_peak=sz_peak, adaptive=adaptive)
     return fields, frame
