@@ -152,16 +152,20 @@ def fig_dipole():
     a.set_title('Gradients vs steady-state theory (σx = 10 µm)')
     a.grid(axis='y', color=GRID)
     a = ax[1]
-    sx = [1, 3.2, 10, 30]; r = [0.8247, 0.9203, 0.9888, 0.9848]
+    # progress_gpu 20: parallel beams (beta = 100 m), 0.1 nC
+    sx = [0.32, 1, 3.2, 10]
     a.axhline(1.0, color='#999', lw=1.2, ls='--')
-    a.text(1.0, 1.007, 'analytic', color=MUTED, fontsize=11)
-    a.plot(sx, r, color=B, lw=2.2, marker='o', ms=9, mec='white', mew=2)
-    for xi, v in zip(sx, r):
-        a.text(xi, v - 0.022, f'{v:.3f}', ha='center', fontsize=11)
-    a.set_xscale('log'); a.set_ylim(0.78, 1.03)
-    a.set_xlabel('beam width σx [µm]  (theory: flat up to ~mm)')
+    a.text(0.33, 1.006, 'analytic', color=MUTED, fontsize=11)
+    a.plot(sx, [0.730, 0.776, 0.920, 0.988], color=O, lw=2.2, marker='o', ms=9, mec='white', mew=2,
+           label='σδ = 1e-5: beam expands (dispersion)')
+    a.plot(sx[:3], [0.826, 0.977, 0.9998], color=B, lw=2.2, marker='o', ms=9, mec='white', mew=2,
+           label='σδ = 1e-7')
+    a.scatter([0.32], [0.9977], s=110, color=B, marker='*', zorder=3, label='σδ = 1e-7, 0.01 nC (no expansion)')
+    a.set_xscale('log'); a.set_ylim(0.7, 1.04)
+    a.set_xlabel('beam width σx [µm]')
     a.set_ylabel('2D ⟨W⟩ / analytic')
-    a.set_title('Found: 2D wake too low for σx ≲ 3 µm')
+    a.legend(fontsize=10, loc='lower right')
+    a.set_title('Thin beams: lower loss only if the beam expands')
     a.grid(axis='y', color=GRID)
     save(fig, 'ad_vs_analytic.png')
 

@@ -239,8 +239,8 @@ rows = [['d ln⟨W⟩/d ln p', '2D autodiff', '2D scan of runs', '1D autodiff', 
 table(s, 0.5, 5.6, 6.6, rows, [1.6, 1.25, 1.45, 1.2, 1.1], size=13, row_h=0.36)
 textbox(s, 7.4, 5.55, 5.6, 1.8, [
     ('Gradients agree with theory to ≤ 0.9% (2D) and ≤ 0.8% (1D); the 2D forward wake is 0.987× the analytic value.', B),
-    ('Found on the way: the 2D wake is 8–18% low for very thin beams (σx ≲ 3 µm at σz = 50 µm). '
-     'Not resolution, not reach. Open; irrelevant for BC20 and the chicane.', B),
+    ('Thin beams: an expanding beam (dispersion acting on its energy spread) loses less energy, through the physical '
+     'ρ·div v term that 1D theory lacks. Without expansion 2D matches theory to 0.2% down to σx = 0.32 µm.', B),
 ], size=14)
 
 # 9 -------------------------------------------------------------------------------- cost & next
@@ -251,14 +251,16 @@ rows = [['Run', 'Forward', 'Gradient (all parameters)'],
         ['Chicane, 20k particles (Mac CPU → GPU)', '481 s → 99 s', '2858 s → 227 s'],
         ['FACET-II BC20, 1e6 particles, 315 kicks', '44 min (Mac, 6 ranks: 2.6 h)', '—'],
         ['BC20, estimates', '~30 min; 1 × H100 ~17 min; 4–8 GPUs ~10 min', '2e5 particles: ~1 h'],
-        ['Dipole check, 50k particles', '30 s', '15 min (backward 30× forward: to profile)']]
+        ['Dipole check, 20k particles', '11 s', '22 s (was 133 s before the gather fix)']]
 table(s, 0.5, 1.55, 12.3, rows, [4.4, 3.9, 4.0], size=14, row_h=0.5)
 textbox(s, 0.5, 4.75, 12.3, 2.5, [
-    ('Next', dict(bold=True, size=18)),
-    ('Thin-beam chicane: is the 4.5× difference between the 1D and 2D chicane gradients physics (the tilted beam) or numerics?', B),
-    ('Profile the slow backward pass of the dipole check', B),
-    ('Investigate the thin-beam deficit of the 2D wake', B),
-    ('Move to NERSC Perlmutter (A100): BC20 gradients, first optimization / reconstruction of a current profile', B),
+    ('Done since the tests above', dict(bold=True, size=17)),
+    ('Backward pass 2× the forward pass (was 15×): gathers from few-row tables get a fast, deterministic backward', B),
+    ('Chicane 1D vs 2D gradient: the 4.5× gap appears only near full compression; without compression they agree to 8%', B),
+    ('Next', dict(bold=True, size=17)),
+    ('Smooth the 2D structure decisions: on the coarse chicane ⟨ΔE⟩ jumps by up to 4% between θ values 0.5% apart, '
+     'which hides small gradients', B),
+    ('NERSC Perlmutter (A100): BC20 gradients, a first optimization / current-profile reconstruction', B),
 ], size=16)
 
 out = os.path.join(FIG, 'pyDFCSR_progress_2026-11-30.pptx')

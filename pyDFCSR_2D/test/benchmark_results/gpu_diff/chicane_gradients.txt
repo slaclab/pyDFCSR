@@ -1,0 +1,20 @@
+[time] numba CSR2D, N = 20000: 174 s, 489 nodes, <dE> = -2777.650 keV, eps = 0.1545 nm
+[grad] N = 20000: forward 481 s, both backward passes 2858 s, 105 kicks
+  <dE> = -2777.6660 keV   d<dE>/dtheta = -3.54234e+06 keV/rad   d<dE>/dh = 2.44479e+03 keV m
+  deps = 0.05249 nm   deps/dtheta = 4.60302e+01 nm/rad   deps/dh = -3.03357e-02 nm m
+  FD (h = 1e-4 theta, structure replayed): d<dE>/dtheta -3.56493e+06 (rel 6.3e-03), deps/dtheta 4.50137e+01 (rel 2.3e-02)
+  FD in the chirp: d<dE>/dh 2.34472e+03, (eps growth)/dh -3.18081e-02 [AD deps/dh above holds the initial emittance fixed; this one subtracts that of the shifted beam]
+  FD theta (h = 1e-06 theta, structure + history replayed): d<dE>/dtheta -3.54304e+06 (rel 2.0e-04), deps/dtheta 4.60194e+01 (rel 2.3e-04)
+  FD theta (h = 1e-05 theta, structure + history replayed): d<dE>/dtheta -3.54226e+06 (rel 2.2e-05), deps/dtheta 4.60884e+01 (rel 1.3e-03)
+  FD chirp (h = 1e-05 sigma_pz/sigma_z): d<dE>/dh 2.43764e+03 (rel 2.9e-03), deps/dh -3.17179e-02 (rel 4.4e-02)
+  FD chirp (h = 0.0001 sigma_pz/sigma_z): d<dE>/dh 2.46747e+03 (rel 9.2e-03), deps/dh -2.88049e-02 (rel 5.3e-02)
+[grad] device cuda compiled, N = 20000: forward 99 s, both backward passes 227 s, 105 kicks
+  <dE> = -2777.0527 keV   d<dE>/dtheta = -3.54216e+06 keV/rad   d<dE>/dh = 2.44476e+03 keV m
+  deps = 0.05237 nm   deps/dtheta = 4.60372e+01 nm/rad   deps/dh = -3.03477e-02 nm m
+  FD theta (h = 1e-05 theta, structure + history replayed): d<dE>/dtheta -3.54209e+06 (rel 1.9e-05), deps/dtheta 4.60949e+01 (rel 1.3e-03)
+  FD chirp (h = 0.0001 sigma_pz/sigma_z): d<dE>/dh 2.46748e+03 (rel 9.2e-03), deps/dh -2.88144e-02 (rel 5.3e-02)
+[time] numba CSR2D, N = 20000: 236 s, 489 nodes, <dE> = -2776.937 keV, eps = 0.1544 nm
+[grad 1D] device cpu, N = 20000: forward 4 s, backward 2 s, 103 kicks
+  1D <dE> = -1745.3762 keV   d<dE>/dtheta = -7.86220e+05 keV/rad   d<dE>/dh = 5.16564e+02 keV m
+[grad 1D] device cpu, N = 20000, bins peak 20/FWHM: forward 4 s, backward 2 s, 103 kicks
+  1D <dE> = -1739.9027 keV   d<dE>/dtheta = -7.82539e+05 keV/rad   d<dE>/dh = 5.14312e+02 keV m

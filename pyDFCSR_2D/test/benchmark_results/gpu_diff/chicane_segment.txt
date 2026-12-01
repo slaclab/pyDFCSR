@@ -1,0 +1,8 @@
+=== chicane_segment 2026-11-28 02:13  N = 1000000, k = 22, cuda compiled GPU bands, 105 kicks, 24 stored beams
+  forward (no graph) 314 s, segmented gradient 184 s, peak GPU memory 17.58 GB
+  <dE> = -2815.8599 keV;  d<dE>/dtheta = -3.52605e+06 keV/rad, d/dchirp = 2.43353e+03 keV m, d/dz_scale = 9.03428e+04 keV
+  d<dE>/d(profile knot) at w = -4: -4.930e+03, -3: -9.771e+03, -2: -7.168e+03, -1: +9.209e+03, +0: +3.359e+04, +1: +8.367e+03, +2: -1.043e+04, +3: -1.252e+04, +4: -6.348e+03
+=== chicane_segment 2026-11-28 02:23  N = 1000000, k = 22, cuda compiled GPU bands, 105 kicks, 24 stored beams
+  forward (no graph) 315 s, segmented gradient 192 s, peak GPU memory 9.78 GB
+  <dE> = -2814.6358 keV;  d<dE>/dtheta = -3.52616e+06 keV/rad, d/dchirp = 2.43354e+03 keV m, d/dz_scale = 9.03409e+04 keV
+  d<dE>/d(profile knot) at w = -4: -4.950e+03, -3: -9.813e+03, -2: -7.213e+03, -1: +9.167e+03, +0: +3.359e+04, +1: +8.402e+03, +2: -1.039e+04, +3: -1.247e+04, +4: -6.327e+03

@@ -38,12 +38,13 @@ def main():
     dev = D.DEVICE
     gen = BeamFromParams(n, eps_x=D.EPSX, beta_x=D.SIGX ** 2 / D.EPSX, eps_y=D.EPSX, beta_y=10.0,
                          sigma_z=D.SIGZ, sigma_pz=1e-5, device=dev)
-    log(f'\n=== backward profile {time.strftime("%Y-%m-%d %H:%M")}: dipole, N = {n}, {D.RES}, sigma_x = {D.SIGX:g}, device {dev}')
+    log(f'\n=== backward profile {time.strftime("%Y-%m-%d %H:%M")}: dipole, N = {n}, {D.RES}, sigma_x = {D.SIGX:g}, device {dev}{" compiled" if "--compile" in sys.argv else ""}')
     with tempfile.TemporaryDirectory() as tmp:
         f = D.config(tmp, n)['2d']
         for mode in modes:
             cfg = yaml.safe_load(open(f))
             cfg['CSR_computation']['torch_deterministic'] = (mode == 'det')
+            cfg['CSR_computation']['torch_compile'] = '--compile' in sys.argv
             fm = os.path.join(tmp, f'cfg_{mode}.yaml')
             yaml.safe_dump(cfg, open(fm, 'w'))
             th = torch.tensor(D.THETA0, dtype=torch.float64, device=dev, requires_grad=True)

@@ -75,6 +75,10 @@ class TorchWake:
             # from one forward (backward(retain_graph=True), as chicane_gradients does)
             from torch._functorch import config as functorch_config
             functorch_config.donated_buffer = False
+            # with checkpointing, a chunk recomputed in the backward pass must run the same compiled
+            # graph as in the forward pass; dynamo's LRU reordering of its cached graphs could pick
+            # another one (CheckpointError on the chicane, progress_gpu.md 18)
+            torch._C._dynamo.eval_frame._set_lru_cache(False)
         self._integrand = torch.compile(integrand, dynamic=True) if compile else integrand
         self.device = torch.device(device)
         self.chunk = int(chunk)

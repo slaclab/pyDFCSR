@@ -97,3 +97,6 @@ Self CUDA time total: 88.007s
 
 === backward profile 2026-11-30 15:59: dipole, N = 20000, coarse, sigma_x = 3.2e-06, device cuda
   [det] forward 11.0 s, backward 22.2 s (2.0x); <W> = -0.032911714, dW/dtheta = -1.16312984e-01, dW/dsigma_z = 9.20702209e+02
+
+=== backward profile 2026-11-30 16:19: dipole, N = 20000, coarse, sigma_x = 3.2e-06, device cuda compiled
+  [det] forward 16.2 s, backward 20.4 s (1.3x); <W> = -0.032911714, dW/dtheta = -1.16312984e-01, dW/dsigma_z = 9.20702209e+02

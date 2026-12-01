@@ -1,0 +1,10 @@
+=== gpu_benchmark 2026-11-27 21:00  torch 2.14.1  NVIDIA RTX 5000 Ada Generation  cpu threads 16
+[mesh] chicane N = 20000 at s = 6.003 m, 192 mesh points: numba (serial) 1.8 s
+  torch cpu           : 8.05 s (layout 0.2 s, evaluation 7.8 s, 105707 columns), max rel diff to numba 9.6e-11, speed-up vs numba 0.2x (evaluation only 0.2x)
+  torch cuda          : 0.60 s (layout 0.2 s, evaluation 0.4 s, 105707 columns), max rel diff to numba 5.5e-10, speed-up vs numba 2.9x (evaluation only 4.2x)
+  torch cuda compiled : 0.28 s (layout 0.2 s, evaluation 0.0 s, 105707 columns), max rel diff to numba 7.2e-10, speed-up vs numba 6.4x (evaluation only 40.0x)
+[grad] golden on cpu: forward 6.5 s, backward 20.4 s, dL/dangle -3.7213299567e+02
+[grad] golden on cuda: forward 2.1 s, backward 16.6 s, peak GPU memory 2.38 GB, dL/dangle -3.7213299563e+02
+[grad] golden on cuda+compile: forward 1.8 s, backward 2.8 s, peak GPU memory 2.38 GB, dL/dangle -3.7213299563e+02
+  cpu vs cuda: dL/dangle rel 9.2e-11, coordinate gradient rel 5.6e-10
+  cpu vs cuda+compile: dL/dangle rel 9.2e-11, coordinate gradient rel 5.6e-10

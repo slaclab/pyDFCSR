@@ -2,3 +2,26 @@
 === chicane chirp scan 2026-11-30 14:55: N = 20000, device cuda, f = [1.0, 0.5, 0.25, 0.0]
   f      h [1/m]   2D <dE> [keV]  2D d/dtheta [keV/rad]  1D <dE>   1D d/dtheta    ratio dE  ratio grad   time
   1        -36.00      -2776.859     -3.54470e+06      -1745.376  -7.86220e+05     1.591     4.509   1463 s
+
+=== chicane chirp scan 2026-11-30 16:06: N = 20000, device cuda, f = [1.0, 0.5, 0.25, 0.0]
+  f      h [1/m]   2D <dE> [keV]  2D d/dtheta [keV/rad]  1D <dE>   1D d/dtheta    ratio dE  ratio grad   time
+
+=== chicane chirp scan 2026-11-30 16:20: N = 20000, device cuda, f = [1.0]
+  f      h [1/m]   2D <dE> [keV]  2D d/dtheta [keV/rad]  1D <dE>   1D d/dtheta    ratio dE  ratio grad   time
+
+=== chicane chirp scan 2026-11-30 16:20: N = 20000, device cuda, f = [1.0]
+  f      h [1/m]   2D <dE> [keV]  2D d/dtheta [keV/rad]  1D <dE>   1D d/dtheta    ratio dE  ratio grad   time
+  1        -36.00      -2776.796     -3.54548e+06      -1745.376  -7.86220e+05     1.591     4.510   664 s
+
+=== chicane chirp scan 2026-11-30 16:31: N = 20000, device cuda, f = [0.5, 0.25, 0.0]
+  f      h [1/m]   2D <dE> [keV]  2D d/dtheta [keV/rad]  1D <dE>   1D d/dtheta    ratio dE  ratio grad   time
+  0.5      -18.00       -367.765     -1.22295e+04       -298.133  -1.37945e+04     1.234     0.887   280 s
+  0.25      -9.00       -217.162     +1.78319e+04       -222.340  -5.94966e+03     0.977    -2.997   237 s
+  0         +0.00       -147.082     -3.41944e+03       -184.477  -3.16175e+03     0.797     1.082   219 s
+  free-structure theta scan, f = 0.25, 2d: <dE>(theta -2%) = -215.164, (+2%) = -230.269 keV -> d<dE>/dtheta = -7.8183e+03 keV/rad
+  free-structure theta scan, f = 0.25, 1d: <dE>(theta -2%) = -216.643, (+2%) = -228.140 keV -> d<dE>/dtheta = -5.9507e+03 keV/rad
+  [theta check f = 0.25] 2D <dE> = -217.1622 keV, autodiff d<dE>/dtheta = +1.78319e+04 keV/rad, 77 kicks
+  [theta check f = 0.25] replayed structure, theta +-0.0001: +1.78310e+04 keV/rad
+  [theta check f = 0.25] free structure, theta +-0.5%: <dE> -218.3973 / -217.1622 / -217.3358 keV (77/77/77 kicks) -> central +2.1976e+03, left +5.1143e+03, right -7.1896e+02 keV/rad
+  [theta check f = 0.25] free structure, theta +-1%: <dE> -221.1879 / -217.1622 / -225.6971 keV (77/77/77 kicks) -> central -4.6679e+03, left +8.3348e+03, right -1.7671e+04 keV/rad
+  [theta check f = 0.25] free structure, theta +-2%: <dE> -215.1641 / -217.1622 / -230.2690 keV (77/77/77 kicks) -> central -7.8183e+03, left -2.0685e+03, right -1.3568e+04 keV/rad

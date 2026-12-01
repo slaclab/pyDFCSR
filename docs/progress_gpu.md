@@ -805,10 +805,9 @@ depends on the beam width, which physically it should not, even 100x inside the 
 
 From 10 um up, 2D agrees with the steady state to about 1%, half of which is the smoothing bias.
 Below that the wake falls away: at sigma_x/sigma_z = 0.02 it is 18% low. 1D is unaffected (0.9998).
-The likely culprit is the ±∂ρ/∂x cancellation of the longitudinal integrand, whose amplification
-factor grows as the beam gets thinner (progress_cancellation.md). This was not investigated further
-here. It matters for real beams only when sigma_x/sigma_z is a few percent: BC20 and the chicane
-are far above that. **OPEN.**
+**Resolved in §20: physics, not numerics.** These thin beams expand (betatron divergence at small β,
+and dispersion acting on the energy spread), and the ρ·div v term of the expanding beam reduces the
+loss. With a parallel beam and no energy spread the 2D wake matches to 0.2% down to σx = 0.32 µm.
 
 **The gradient check, sigma_x = 10 um, mid preset, 50k particles** (200k ran out of the 32 GB in
 the backward pass). 2D forward: <W>_exit = 0.987x analytic, 1D 0.996x.
@@ -890,3 +889,118 @@ compiled).
 Why the 1e6 chicane of §10 had a backward pass of only 0.6× its forward pass is not verified. Its
 forward pass also ran the 1e6-particle numpy structure, which makes the ratio smaller. The 20k chicane with compilation, f = 1 of the chirp scan (§19), took 1463 s
 for its 2D + 1D gradient runs before this fix.
+
+**Addendum: checkpointing + `torch.compile` on the chicane.** With the new gather, the compiled
+chicane gradient run failed in the backward pass with `CheckpointError` ("recomputed values have
+different metadata"). The compiled integrand has several cached graphs (one per chunk shape class),
+and dynamo's LRU reordering of them let a recomputed chunk run a different graph than in the forward
+pass. `TorchWake` now turns the reordering off when compiling (`_set_lru_cache(False)`). The compiled
+dipole needed no fix (forward 16 s, backward 20 s), and with the fix the chicane runs again
+(f = 1 of §19: 664 s for 2D + 1D, against 1463 s before the gather fix).
+
+## 19. The 1D/2D gap of the chicane gradient: a chirp scan (2026-11-30)
+
+**Question.** On the chicane, d⟨ΔE⟩/dθ is 4.5× larger in 2D than in 1D (§13). Is that physics of the
+compressed, tilted beam, or numerics?
+
+**Setup** (`test/gpu_diff/chicane_chirp_scan.py`). The coarse 20k chicane of §5, compiled, on the GPU.
+The initial z:pz shear is scaled by f (f = 1: the benchmark, h = −36 /m, close to full compression;
+f = 0: no compression). θ drives all four bends.
+
+| f | h [1/m] | 2D ⟨ΔE⟩ [keV] | 1D ⟨ΔE⟩ [keV] | 2D d⟨ΔE⟩/dθ [keV/rad] | 1D d⟨ΔE⟩/dθ | 2D/1D energy | 2D/1D gradient |
+|---|---|---|---|---|---|---|---|
+| 1 | −36 | −2776.8 | −1745.4 | −3.545e6 | −7.862e5 | 1.59 | 4.51 |
+| 0.5 | −18 | −367.8 | −298.1 | −1.223e4 | −1.379e4 | 1.23 | 0.89 |
+| 0.25 | −9 | −217.2 | −222.3 | +1.783e4 | −5.950e3 | 0.98 | −3.0 |
+| 0 | 0 | −147.1 | −184.5 | −3.419e3 | −3.162e3 | 0.80 | 1.08 |
+
+- **f = 1:** the large gradient comes from running close to full compression. There the peak
+  current, and with it the CSR, is very sensitive to θ, and the bunch is shortest and most tilted
+  in B3–D3. That is where 2D and 1D differ most (4× in the energy loss in B3–D3,
+  DFCSR_2D_methods §9.2). The 4.5× gap appears only in this regime; at f = 0.5 and f = 0 the two
+  gradients agree to 11% and 8%. So the gap is a property of the strongly compressed, tilted beam,
+  not a fixed discrepancy between the models.
+- **f = 0:** 2D loses 20% less energy than 1D. This lattice starts only 0.1 m before B1 with no
+  prehistory, which is known to understate the 2D first-bend wake (§9.2 of the methods).
+- **f = 0.25:** the 2D gradient has the opposite sign to 1D. This is **not** physics; see the check
+  below.
+
+**The θ check at f = 0.25** (`chicane_theta_scan.py`):
+
+| | value [keV/rad] |
+|---|---|
+| autodiff (structure frozen) | +1.78319e4 |
+| central differences, structure replayed, θ ± 1e-4 | +1.78310e4 |
+| 1D: autodiff / free-structure central difference ±2% | −5.950e3 / −5.951e3 |
+
+Free-structure 2D forward runs (each deciding its own structure):
+
+| θ change | −2% | −1% | −0.5% | 0 | +0.5% | +1% | +2% |
+|---|---|---|---|---|---|---|---|
+| 2D ⟨ΔE⟩ [keV] | −215.16 | −221.19 | −218.40 | −217.16 | −217.34 | −225.70 | −230.27 |
+
+The kick count is 77 at every point. The autodiff gradient is exactly the derivative of the
+frozen-structure map. But the coarse 2D result jumps by up to 8 keV (4%) between θ values 0.5% apart.
+The trend over ±2% is about −7.8e3 keV/rad, the same sign as 1D. The jumps come from the discrete
+decisions that change with θ at fixed kick count (layout node counts, x′ refinement selection,
+history thinning or the frame). Which one has not been identified yet.
+
+**Consequence.** On this coarse setup a 2D gradient is meaningful only where the parameter
+sensitivity is large compared with the structural jumps. At f = 1 the slope is 200× larger
+than these steps; at f = 0.25 it is not. Before using 2D gradients for optimisation in a weakly
+sensitive regime, the structure jumps have to be made small (finer settings) or removed (smooth
+structure decisions). **OPEN:** identify the jumping decision by comparing the recorded structures
+of neighbouring θ runs.
+
+## 20. The thin-beam "deficit" is physics: an expanding beam's ρ·div v (2026-11-30)
+
+**Mechanism.** §17 found the 2D wake of a thin beam 8–18% below the analytic steady state, and
+called it OPEN and probably numerical. It is physics. The beam in those runs expands transversely:
+- through its betatron divergence (σx was made small by a small β at fixed emittance: β = 1 m for
+  1 µm), and
+- through the dispersion acting on its energy spread. At the exit η ≈ s²/2R ≈ 0.2 m, so σδ = 1e-5
+  gives a 2 µm x spread, correlated with x′ (x′ = R26 δ, R26 ≈ R16/s), whatever σx is.
+
+An expanding beam's own transverse electric field does work on the outward-moving particles,
+e·E_x·v_x. This is the ρ·div v term (W2) of the 2D formula. It is not suppressed at large γ, and
+for an expanding beam it gives energy to the particles, which reduces the net loss. Steady-state 1D
+theory has no such term. Estimate: relative to the steady-state CSR, the term is about
+0.8·(div v)·R^(2/3)·σz^(1/3) ≈ 14% for div v ≈ 1/m, the same size and sign as the deficit. When
+σx falls below η·σδ the expansion rate no longer depends on σx, which is why the deficit saturates.
+
+**Tests** (`test/gpu_diff/thin_beam.py`, numba CSR2D on the CPU, mid preset, 200k particles; ⟨W⟩_exit
+relative to the analytic steady state):
+
+| variant (σx = 1 µm unless noted) | result |
+|---|---|
+| base (β = 1 m, σδ = 1e-5) | 0.823 |
+| 4× x′ nodes; 2× s′ nodes; near cell /4; near grading /4; patch radius ×2 and ×0.5 | 0.823 – 0.824 (all) |
+| integration by parts (ibp), also with 2× u bins or half the smoothing | 0.821 – 0.825 |
+| half the smoothing (normal form) | 0.949 |
+| 2× / 4× u bins (normal form) | 1.156 / 4.364 (1e6 particles: 3.449) |
+| 2× / 4× u bins at the same physical smoothing | 0.814 / 0.782 (z smoothing also 2× / 4×: −1% / −8%) |
+| parallel beam, β = 100 m (σδ = 1e-5) | 0.776 |
+| same, 10× lower charge | 0.776 |
+| parallel, **σδ = 1e-7** | **0.977** (beam 1 → 1.34 µm from the CSR's own δ) |
+
+| σx (parallel, β = 100 m) | σδ = 1e-5, 0.1 nC | σδ = 1e-7, 0.1 nC | σδ = 1e-7, 0.01 nC |
+|---|---|---|---|
+| 3.2 µm | 0.920 | **0.9998** | |
+| 1 µm | 0.776 | 0.977 | |
+| 0.32 µm | 0.730 | 0.826 (0.32 → 1.12 µm from the CSR's δ) | **0.9977** |
+
+Once the beam does not expand, the 2D wake matches the steady state to 0.2% down to σx = 0.32 µm
+(σx/σz = 0.006). The integration (x′, s′, near region, patch, reach) was never the issue.
+
+**A separate, numerical finding.** The normal (shipped) longitudinal form becomes unstable when the
+transverse deposit smoothing is small: 0.05σξ (600 u bins with 3-bin smoothing) gives 4.4× at 1 µm,
+and even at σx = 10 µm it gives −2.7× instead of 0.99. It is not plain shot noise: 5× the particles
+reduces it only 1.4×. Integration by parts stays at the base value under the same changes. The
+default (150 u bins, 3-bin smoothing = 0.2σξ) is far from that regime: there the two forms agree to
+0.2% at σx = 1, 3.2 and 10 µm. At 10 µm, 2× u bins still moves the normal form by 1.7%
+(0.988 → 1.005).
+
+**What changes.** §17's "2D underestimates thin beams" is withdrawn. The dipole gradient check of
+§17 (σx = 10 µm, β = 100 m, σδ = 1e-5) has η·σδ = 2 µm against 10 µm, a ~1% effect that is part of
+its 0.987. For a clean 1D/analytic benchmark, use a parallel beam (large β) with negligible energy
+spread.
