@@ -1098,3 +1098,17 @@ is now GPU-bound.
 **Projection.** On an H100 the GPU part should shrink 6–10×, to ~0.3 s per kick, so a kick costs
 ~1.0 s. The full BC20 (315 kicks plus ~1–2 min of tracking and deposits) would then take ~6–8 min on
 one H100. This is an estimate, not measured. The full-run check on the RTX follows below.
+
+**Full BC20 check** (Indranil's b176_v2, 1e6 particles, 315 kicks, RTX 5000 Ada, compiled, GPU bands
+and deposit; output in `benchmark_results/bc20_indranil/runs_gpu_2026-12-01/`):
+
+| | 28 Nov GPU run (§12) | 1 Dec GPU run |
+|---|---|---|
+| run time | 44.2 min | **26.3 min** |
+| ⟨ΔE⟩ vs CSR off | −23.8380 MeV | −23.8384 MeV |
+| σ_E at the end | 45.2103 MeV | 45.2108 MeV |
+| σ_x at the end | 295.28 µm | 295.29 µm |
+
+Along s the two runs differ by at most 6e-8 in the mean energy, 2e-5 in σ_E and 7e-5 in σ_x. That
+is the level of the round-off ties in the layout and refinement decisions. The Mac numba run gives
+−23.834 MeV. The 26.3 min matches the ~25 min predicted from the 10 m profile.
