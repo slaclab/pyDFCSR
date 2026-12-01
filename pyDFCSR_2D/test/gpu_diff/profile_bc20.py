@@ -8,6 +8,7 @@ timing wrappers around every stage, synchronising the GPU at each boundary; no c
              interpolant), statistics
 
     CC=$CONDA_PREFIX/bin/gcc python profile_bc20.py [stop_s] [--deposit]     (--deposit: torch_deposit)
+    mpirun -np 8 python profile_bc20.py [stop_s] --deposit --mpi            (ranks sharing the GPU; rank 0 prints)
 """
 import collections
 import contextlib
@@ -63,20 +64,39 @@ def main(stop_s):
     CSR2D.update_statistics = timed('step: statistics', CSR2D.update_statistics)
     CSR2D._kick = timed('kick: total', CSR2D._kick)
 
-    f = RI.config('b176_v2')
-    cfg = yaml.safe_load(open(f))
-    cfg['CSR_computation'].update(backend='torch', device='cuda', torch_compile=True, torch_bands=True,
-                                  torch_deposit='--deposit' in sys.argv, write_wakes=False)
-    yaml.safe_dump(cfg, open(f, 'w'), sort_keys=False)
+    mpi = '--mpi' in sys.argv
+    if mpi:
+        from mpi4py import MPI
+        rank, size = MPI.COMM_WORLD.Get_rank(), MPI.COMM_WORLD.Get_size()
+        torch.set_num_threads(max(1, int(os.environ.get('OMP_NUM_THREADS', '1'))))
+    else:
+        rank, size = 0, 1
+    f = None
+    if rank == 0:                          # one rank writes the config, the others read it
+        f = RI.config('b176_v2')
+        cfg = yaml.safe_load(open(f))
+        cfg['CSR_computation'].update(backend='torch', device='cuda', torch_compile=True, torch_bands=True,
+                                      torch_deposit='--deposit' in sys.argv, write_wakes=False)
+        yaml.safe_dump(cfg, open(f, 'w'), sort_keys=False)
+    if mpi:
+        f = MPI.COMM_WORLD.bcast(f, root=0)
     t0 = time.time()
     with contextlib.redirect_stdout(io.StringIO()):
-        sim = CSR2D(input_file=f)
+        sim = CSR2D(input_file=f, parallel=mpi)
     t_init = time.time() - t0
     # the first kicks compile the integrand: run them, then reset the clocks
     with contextlib.redirect_stdout(io.StringIO()):
         t0 = time.time()
         sim.run(stop_time=stop_s)
         wall = time.time() - t0
+    if mpi:
+        MPI.COMM_WORLD.Barrier()
+        mem = MPI.COMM_WORLD.gather(torch.cuda.max_memory_allocated() / 2 ** 30, root=0)
+        lay = MPI.COMM_WORLD.gather(T['kick: layout (all)'], root=0)
+        if rank != 0:
+            return
+        print(f'{size} MPI ranks sharing the GPU; peak GPU memory per rank {min(mem):.1f}-{max(mem):.1f} GB; '
+              f'layout time per rank {min(lay):.0f}-{max(lay):.0f} s')
     nk = N['kick: total']
     ns = N['step: statistics']
     print(f'BC20 b176_v2 on the GPU to s = {sim.beam.position:.2f} m: {ns} steps, {nk} kicks, '

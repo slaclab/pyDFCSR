@@ -1004,3 +1004,50 @@ default (150 u bins, 3-bin smoothing = 0.2σξ) is far from that regime: there t
 §17 (σx = 10 µm, β = 100 m, σδ = 1e-5) has η·σδ = 2 µm against 10 µm, a ~1% effect that is part of
 its 0.987. For a clean 1D/analytic benchmark, use a parallel beam (large β) with negligible energy
 spread.
+
+## 21. MPI ranks sharing one GPU (2026-12-01)
+
+**Why.** On the GPU about half of each BC20 kick is still CPU work: layout bookkeeping, the
+near-adapt node construction and the x′ refinement selection (§14–15). Each mesh point's layout is
+independent, and the MPI split by mesh point (interleaved, `calculate_2D_CSR_parallel`) already
+works with the torch backend. So several ranks on one GPU should parallelise the CPU part with no
+code change.
+
+**Setup.** `profile_bc20.py 20 --deposit --mpi`: Indranil's b176_v2, the first 20 m (118 kicks,
+2459 steps), RTX 5000 Ada, compiled, GPU bands and deposit, 4 CPU threads per rank. Rank 0 writes the
+config and broadcasts its path. The timings are rank 0's.
+
+| per kick / step [s] | 1 rank | 4 ranks | 8 ranks | 4 ranks + MPS |
+|---|---|---|---|---|
+| **run (first 20 m)** | **712 s** | **620 s** | **816 s** | **602 s** |
+| kick total | 4.77 | 3.39 | 3.42 | 3.21 |
+| … x′ refinement | 1.90 | 0.93 | 0.60 | 0.54 |
+| … layout (all) | 1.37 | 0.68 | 0.87 | 1.40 |
+| … near-adapt construction | 0.67 | 0.30 | 0.38 | 0.75 |
+| … GPU band solves | 0.24 | 0.39 | 0.63 | 1.13 |
+| … base evaluation pass | 0.49 | 0.51 | 0.33 | 0.21 |
+| tracking, per step | 0.028 | 0.038 | 0.070 | 0.039 |
+| snapshot, per snapshot | 0.083 | 0.137 | 0.279 | 0.141 |
+| layout time per rank (whole run) | 162 s | 57–80 s | 65–102 s | 57–165 s |
+| peak GPU memory per rank | | 1.3 GB | 1.3 GB (allocator OOM retries) | 1.3 GB |
+
+The per-stage times under MPS are distorted: a synchronisation can wait for other clients' kernels.
+Only the totals are comparable.
+
+**What it shows.**
+- **The CPU work divides, the GPU work doesn't.** The refinement bookkeeping and the near-adapt
+  construction get 2–3× faster per rank at 4 ranks; not 4×, because of fixed per-kick costs and 4
+  ranks × ~2.7 busy cores. The GPU kernels of all ranks share the card, so their total time per
+  kick stays the same, and time-slicing between processes adds overhead (band solves 0.24 → 0.39 s).
+- **Every rank tracks and deposits the whole beam.** That replicated work grows with the rank count:
+  at 8 ranks tracking plus snapshots cost twice as much as at 1, and the card ran out of memory and
+  the allocator retried.
+- **Best on this card:** 4 ranks with MPS, 1.18× (712 → 602 s). MPS lets the kernels of different
+  processes run concurrently instead of time-slicing; it gains 3% over plain sharing.
+
+**Projection for an H100.** There the GPU part shrinks about 6–10×, so the CPU part is a larger
+share and sharing helps more. My estimate is 1.5–1.7× at 4 ranks, i.e. one H100 from about 12–17
+min to about 8–11 min for the full BC20. To get to the ~4–6 min of a GPU-bound run, the CPU layout
+has to move onto the GPU itself (the near-adapt construction and the refinement selection first).
+With several GPUs, the tracking and deposit that every rank repeats would have to be split by
+particles.
