@@ -114,12 +114,16 @@ class BandSolver:
         l = torch.where(flat, one, Tb + xp / tau_s)
         return torch.where(torch.isfinite(xp) & (l > 0.0), xp, nan), rad
 
-    def solve(self, s, x, t, sp, n_iter=12, scale_bands=True):
-        """BandsMixin._retarded_xi_bands for per-column observers s, x (numpy arrays like sp)."""
+    def solve(self, s, x, t, sp, n_iter=12, scale_bands=True, as_tensor=False):
+        """
+        BandsMixin._retarded_xi_bands for per-column observers s, x (numpy arrays like sp, or tensors).
+        as_tensor: return the bands and the branch diagnostics as device tensors (near_adapt_t).
+        """
         sim = self.sim
         ip = sim.integration_params
         from ..bands import degenerate_margin_factor
-        T_ = lambda a: torch.as_tensor(np.asarray(a, dtype=np.float64), dtype=F64, device=self.dev)
+        T_ = lambda a: (a.to(device=self.dev, dtype=F64) if torch.is_tensor(a)
+                        else torch.as_tensor(np.asarray(a, dtype=np.float64), dtype=F64, device=self.dev))
         sp_t, s_t, x_t = T_(sp), T_(s), T_(x)
         X0s, Y0s, nsx, nsy, _, _ = self.orbit.vectors(s_t)
         X0p, Y0p, npx, npy, _, _ = self.orbit.vectors(sp_t)
@@ -163,7 +167,7 @@ class BandSolver:
             parked = x_t + 4.0 * half
             lo = torch.where(live, centre - half, parked)
             hi = torch.where(live, centre + half, parked)
-            N = lambda v: v.detach().cpu().numpy()
+            N = (lambda v: v.detach()) if as_tensor else (lambda v: v.detach().cpu().numpy())
             bands.append((N(lo), N(hi)))
             diag.append({'rad': N(rad), 'live': N(live), 'xp': N(xp), 'r': N(r), 'centre': N(centre), 'half': N(half)})
         return bands, diag

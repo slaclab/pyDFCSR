@@ -53,6 +53,30 @@ def _select(group, we, budget):
     return keep
 
 
+def _select_t(group, we, budget):
+    """_select on the device: group (n,) long, we (n,) float, budget (n_grp,) float -> keep (n,) bool."""
+    n = we.numel()
+    if n == 0:
+        return torch.zeros(0, dtype=torch.bool, device=we.device)
+    # per group, largest we first: sort by -we, then stably by group
+    o1 = torch.sort(-we, stable=True).indices
+    o2 = torch.sort(group[o1], stable=True).indices
+    order = o1[o2]
+    gs, ws = group[order], we[order]
+    total = torch.zeros_like(budget).index_add(0, group, we)
+    cs = torch.cumsum(ws, 0)
+    first = torch.ones(n, dtype=torch.bool, device=we.device)
+    first[1:] = gs[1:] != gs[:-1]
+    ar = torch.arange(n, device=we.device)
+    start = torch.cummax(torch.where(first, ar, torch.zeros_like(ar)), 0).values
+    before = cs - ws - (cs[start] - ws[start])
+    tg, bg = total[gs], budget[gs]
+    keep_sorted = (tg > bg) & (tg - before > bg)
+    keep = torch.zeros(n, dtype=torch.bool, device=we.device)
+    keep[order] = keep_sorted
+    return keep
+
+
 class TorchWake:
 
     def __init__(self, sim, device='cpu', chunk=1 << 21, checkpoint=False, compile=False, bands=False):
@@ -101,18 +125,28 @@ class TorchWake:
             from .bands_t import BandSolver
             from .near_adapt_t import near_adapt_batch
             sim._band_solver = BandSolver(sim, self.device).solve
-            sim._near_adapt_batch = lambda reqs: near_adapt_batch(sim, reqs)
+            sim._near_adapt_batch = lambda reqs: near_adapt_batch(sim, reqs, self.device,
+                                                                  getattr(self, '_H_layout', None))
         try:
             lays = sim.wake_layouts(s_arr, x_arr)
         finally:
             sim._band_solver = None
             sim._near_adapt_batch = None
+        if want_vx:
+            # the observers' vx in one call (it was one numba call per point), with
+            # CSR2D._observer_vx's arithmetic elementwise: the same values
+            s_np, x_np = np.asarray(s_arr, dtype=float), np.asarray(x_arr, dtype=float)
+            vx_all = sim._comoving_fields(x_np, s_np - t, np.full(s_np.shape, float(t)))[3]
+            if sim._windowed_frame():
+                zo = s_np - t
+                Tw = np.asarray(sim.DF_tracker.window_weight(zo), dtype=float)
+                c, mz, sz, p = sim._beam_vx
+                wq = np.minimum(np.maximum((zo - mz) / sz, -3.0), 3.0)
+                xt = x_np - np.polyval(p, zo)
+                vb = c[0] + c[1] * xt + c[2] * wq + c[3] * wq ** 2 + c[4] * wq ** 3
+                vx_all = np.where(Tw >= 1.0, vx_all, Tw * vx_all + (1.0 - Tw) * vb)
+            vxs = [float(v) for v in vx_all]
         for i, (s, x, lay) in enumerate(zip(s_arr, x_arr, lays)):
-            if want_vx:
-                vx = sim._comoving_fields(np.array([x]), np.array([s - t]), np.array([t]))[3][0]
-                if sim._windowed_frame():
-                    vx = sim._observer_vx(x, s - t, vx)
-                vxs.append(vx)
             for reg in lay['regions']:
                 sp = np.asarray(reg['sp'], dtype=float)
                 ws = _trapz_weights(sp)
@@ -207,6 +241,7 @@ class TorchWake:
         t0 = time.time()
         if H is None:
             H = History.from_tracker(sim.DF_tracker, self.device)
+        self._H_layout = H                  # the batched near-adapt scan reads the density from it
         if layout is None:
             cat, n_grp, patch, vxs, nx = self._layouts(s_arr, x_arr, want_vx=vx_obs is None)
         else:
@@ -274,33 +309,38 @@ class TorchWake:
         self.last_refine = []
         if active.size == 0:
             return Tz, Tx
-        grp = cat['grp']
-        wc = cat['wc']
+        # the selection runs on the device (_select_t): the column arrays stay there, and only the
+        # active indices of each round come back, for the structure record (progress_gpu.md 22)
+        grp_t = self._t(cat['grp'], torch.long)
+        wc_t = self._t(cat['wc'])
         h_c = h.clone()
         m = nx - 1
+        act = self._t(active, torch.long)
         for rnd in range(max(ip.x_adapt_rounds, 1)):
             if replay is not None:
-                active = replay[rnd] if rnd < len(replay) else np.zeros(0, dtype=np.int64)
-            if active.size == 0:
+                act = self._t(replay[rnd], torch.long) if rnd < len(replay) else act[:0]
+            if act.numel() == 0:
                 break
-            self.last_refine.append(active)
+            self.last_refine.append(act.cpu().numpy())
             mm = m * 2 ** rnd
             offs = torch.arange(mm, dtype=F64, device=self.device) + 0.5
-            idx = self._t(active, torch.long)
+            idx = act
             Sz, Sx = self._columns(H, obs_pt, C, idx, offs, h_c[idx])
             Tz_new = 0.5 * Tz[idx] + 0.5 * h_c[idx] * Sz
             Tx_new = 0.5 * Tx[idx] + 0.5 * h_c[idx] * Sx
-            ez = ((Tz_new - Tz[idx]).abs() / 3.0).detach().cpu().numpy()
-            ex = ((Tx_new - Tx[idx]).abs() / 3.0).detach().cpu().numpy()
+            ez = ((Tz_new - Tz[idx]).abs() / 3.0).detach()
+            ex = ((Tx_new - Tx[idx]).abs() / 3.0).detach()
             Tz = Tz.index_put((idx,), Tz_new)
             Tx = Tx.index_put((idx,), Tx_new)
             h_c = h_c.index_put((idx,), h_c[idx] * 0.5)
-            g = grp[active]
-            keep = np.zeros(active.size, dtype=bool)
+            if replay is not None:
+                continue
+            g = grp_t[idx]
+            keep = torch.zeros(idx.numel(), dtype=torch.bool, device=self.device)
             for e, T in ((ez, Tz), (ex, Tx)):
-                budget = ip.x_adapt_tol * np.bincount(grp, wc * np.abs(T.detach().cpu().numpy()), minlength=n_grp)
-                keep |= _select(g, wc[active] * e, budget)
-            active = active[keep]
+                gross = torch.zeros(n_grp, dtype=F64, device=self.device).index_add(0, grp_t, wc_t * T.detach().abs())
+                keep |= _select_t(g, wc_t[idx] * e, ip.x_adapt_tol * gross)
+            act = idx[keep]
         return Tz, Tx
 
     def _patch(self, H, obs_pt, patch, P):

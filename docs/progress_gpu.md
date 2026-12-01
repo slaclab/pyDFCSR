@@ -1051,3 +1051,50 @@ min to about 8–11 min for the full BC20. To get to the ~4–6 min of a GPU-bou
 has to move onto the GPU itself (the near-adapt construction and the refinement selection first).
 With several GPUs, the tracking and deposit that every rank repeats would have to be split by
 particles.
+
+## 22. The CPU layout work onto the GPU: refinement selection and near-adapt (2026-12-01)
+
+**Profile before** (first 10 m of BC20, 57 kicks, `profile_bc20.py 10 --deposit`, finer timers): per
+kick, x′ refinement 2.05 s (GPU column sums 1.34, the numpy selection 0.62); layout 1.46 s, of which
+the near-adapt construction 0.77 s (scan 0.30, final nodes 0.07, round bookkeeping ~0.4), and ~2000
+single-point numba density lookups (0.23 s), most of them the observers' vx.
+
+**Changes** (torch backend only; the numba path is untouched):
+- **x′ refinement selection on the device** (`evaluate._select_t`, `_refine`). The greedy per-group
+  selection runs on the device: a stable sort by (group, −error), cumulative sums, segment starts by
+  `cummax`. The gross sums for the budgets come from an `index_add` on the device, so the full
+  column arrays are no longer copied to the CPU twice per round; only each round's active indices
+  come back, for the structure record. On 300k random columns with ties it makes the same decisions
+  as the numpy `_select`, 8 ms against 70 ms.
+- **Near-adapt construction on the device** (`near_adapt_t`). The scan uses the GPU band solve in a
+  new tensor mode (`BandSolver.solve(..., as_tensor=True)`) and the torch interpolant on the kick's
+  device history, which is shared with the evaluation, so it is uploaded once. The splitting rounds
+  run on flat device tensors (bincount, stable sorts for the (segment, s′) merge, repeat_interleave).
+  The final per-segment placement (`_final_nodes`) stays in numba: its grading is a sequential,
+  nonlinear recurrence, and its inputs are a small copy.
+- **Observer vx in one call** (`TorchWake._layouts`). It was one numba call per mesh point. Now it is
+  one vectorised call, with `CSR2D._observer_vx`'s arithmetic elementwise, so the values are the same.
+
+**Checks.** `test_torch_band_solver_reproduces_the_layout` now runs on CPU and CUDA: the same node
+counts at every point, nodes and band edges equal to numba's to 1e-10. The torch backend and
+differentiable suites pass (20 tests).
+
+**Profile after** (same 10 m):
+
+| per kick [s] | before | after |
+|---|---|---|
+| **run (first 10 m)** | **358 s** | **280 s (−22%)** |
+| kick total | 5.06 | 3.69 |
+| x′ refinement | 2.05 | 1.34 (GPU column sums 1.31) |
+| layout (all) | 1.46 | 0.83 |
+| … near-adapt construction | 0.77 | 0.23 (scan 0.10, final nodes 0.08) |
+| … numba density lookups | 0.23 | 0.01 |
+| base pass / patch / band solves (GPU) | 0.54 / 0.17 / 0.24 | 0.54 / 0.17 / 0.21 |
+
+About 0.7 s of CPU work per kick remains: the Python layout generators ~0.3 s, assembling the column
+tables in `_layouts` ~0.17 s, the wake mesh 0.15 s. About 2.3 s is GPU work, so on this card the run
+is now GPU-bound.
+
+**Projection.** On an H100 the GPU part should shrink 6–10×, to ~0.3 s per kick, so a kick costs
+~1.0 s. The full BC20 (315 kicks plus ~1–2 min of tracking and deposits) would then take ~6–8 min on
+one H100. This is an estimate, not measured. The full-run check on the RTX follows below.

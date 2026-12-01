@@ -118,13 +118,20 @@ def test_torch_band_solver_reproduces_the_layout():
     x = np.asarray(sim.CSR_xmesh)[:n]
     a = sim.wake_layouts(s, x)
     from pyDFCSR_2D.torch_backend.near_adapt_t import near_adapt_batch
-    sim._band_solver = BandSolver(sim, 'cpu').solve
-    sim._near_adapt_batch = lambda reqs: near_adapt_batch(sim, reqs)     # all points' near-adapt at once
-    try:
-        b = sim.wake_layouts(s, x)
-    finally:
-        sim._band_solver = None
-        sim._near_adapt_batch = None
+    import torch
+    devices = ['cpu'] + (['cuda'] if torch.cuda.is_available() else [])
+    for dev in devices:
+        sim._band_solver = BandSolver(sim, dev).solve
+        sim._near_adapt_batch = lambda reqs: near_adapt_batch(sim, reqs, dev)     # all points' near-adapt at once
+        try:
+            b = sim.wake_layouts(s, x)
+        finally:
+            sim._band_solver = None
+            sim._near_adapt_batch = None
+        _same_layouts(a, b)
+
+
+def _same_layouts(a, b):
     for la, lb in zip(a, b):
         assert len(la['regions']) == len(lb['regions'])
         for ra, rb in zip(la['regions'], lb['regions']):

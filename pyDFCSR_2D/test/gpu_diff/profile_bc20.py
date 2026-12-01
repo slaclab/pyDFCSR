@@ -53,6 +53,14 @@ def main(stop_s):
     BT.BandSolver.solve = timed('kick: layout / GPU band solves', BT.BandSolver.solve)
     NA.near_adapt_batch = timed('kick: layout / near-adapt batch', NA.near_adapt_batch)
     CSR2D.get_CSR_mesh = timed('kick: mesh construction', CSR2D.get_CSR_mesh)
+    # finer split of the two CPU-heavy pieces (step 2 of the CPU-layout port)
+    EV.TorchWake._columns = timed("kick: eval x' refinement / GPU column sums", EV.TorchWake._columns)
+    EV._select = timed("kick: eval x' refinement / selection (numpy)", EV._select)
+    NA._scan = timed('kick: layout / near-adapt / scan (band solve + density)', NA._scan)
+    NA._final_nodes = timed('kick: layout / near-adapt / final nodes (numba)', NA._final_nodes)
+    CSR2D._comoving_fields = timed('kick: layout / numba density lookups (_comoving_fields)', CSR2D._comoving_fields)
+    from pyDFCSR_2D import layout as LYm
+    LYm.LayoutMixin._drive_many = timed('kick: layout / _drive_many (generators)', LYm.LayoutMixin._drive_many)
     CSR2D._torch_wakes = timed('kick: wake mesh (total)', CSR2D._torch_wakes)
     # per step
     from pyDFCSR_2D.beams import Beam

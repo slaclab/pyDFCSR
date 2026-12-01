@@ -6,19 +6,26 @@ Per point the algorithm is the per-point one: scan the column's retarded source 
 near-region nodes, bisect every interval whose retarded z moves by more than near_adapt_scan_dz *
 res_z inside the history's z support (or that holds a support edge), at most 4 rounds and
 near_adapt_max_scan points, then equidistribute the monitor 1/h_fixed + |d(rho/rho_max)/ds'|/eps,
-graded to near_adapt_max_ratio. Here every round handles all points together: one band solve (on
-the device, through sim._band_solver) and one density lookup for all of them, and the interval
-bookkeeping on flat arrays with a segment id per point. Only the final per-point steps (gradient,
-grading, inverse CDF) loop over the points, which costs little. The result agrees with the
-per-point code to round-off (the summation order of a few reductions differs); the numba path keeps
-the per-point code and stays bit-identical.
+graded to near_adapt_max_ratio. Here every round handles all points together on the device: one band
+solve (torch_backend.bands_t) and one density lookup (torch_backend.interp on the kick's history) for
+all of them, and the interval bookkeeping on flat tensors with a segment id per point. Only the
+final per-segment steps (gradient, grading, inverse CDF; _final_nodes) run in numba on the CPU: the
+grading is a sequential recurrence, and the copy is small. The result agrees with the per-point code
+to round-off (the summation order of a few reductions and the density interpolation differ, ~1e-13);
+the numba path keeps the per-point code and stays bit-identical.
+
+Before 2026-12-01 the rounds ran in numpy and the density came from the numba interpolant on the
+CPU, with the band solve's results copied back each round: 0.76 s per BC20 kick (progress_gpu.md 22).
 """
 import math
 
 import numpy as np
+import torch
 from numba import njit
 
 from ..layout import _grade_log_monitor
+from .history import F64, History
+from .interp import comoving_fields
 
 
 @njit(cache=True)
@@ -94,34 +101,47 @@ def _final_nodes(sp, rho, bounds, s_obs, a_obs, b_obs, base_n, floor, g, use_flo
     return nodes, counts, capped
 
 
-def _scan(sim, solve, s_obs, x_obs, t, sp, n_iter):
-    """_g_column_scan for flat columns (one observer per column): (z_ret, rho) at the band axis."""
-    _, branches = solve(s_obs, x_obs, t, sp, n_iter=n_iter, scale_bands=True)
-    zr = np.full(sp.shape, np.nan)
-    rho = np.zeros(sp.shape)
+def _scan(sim, H, s_obs, x_obs, t, sp, n_iter):
+    """_g_column_scan for flat columns (one observer per column), on the device: (z_ret, rho) at the band axis."""
+    _, branches = sim._band_solver(s_obs, x_obs, t, sp, n_iter=n_iter, scale_bands=True, as_tensor=True)
+    zr = torch.full_like(sp, float('nan'))
+    rho = torch.zeros_like(sp)
     for br in branches:
         live = br['live']
-        if not live.any():
+        if not bool(live.any()):
             continue
         t_ret = t - br['r'][live]
         z_ret = sp[live] - t_ret
-        r_b = sim._comoving_fields(br['xp'][live], z_ret, t_ret)[0]
-        take = np.zeros(sp.shape, dtype=bool)
+        r_b = comoving_fields(H, br['xp'][live], z_ret, t_ret)[0]
+        take = torch.zeros_like(live)
         take[live] = r_b >= rho[live]
-        rho[take] = r_b[take[live]]
-        zr[take] = z_ret[take[live]]
+        rb_full = torch.zeros_like(sp)
+        rb_full[live] = r_b
+        zr_full = torch.full_like(sp, float('nan'))
+        zr_full[live] = z_ret
+        rho = torch.where(take, rb_full, rho)
+        zr = torch.where(take, zr_full, zr)
     return zr, rho
 
 
-def near_adapt_batch(sim, reqs):
-    """Near-region nodes for the requests [(s, x, t, a, b, base), ...]; returns a list of arrays."""
+def _sort_by_seg(seg, sp):
+    """Order by (seg, sp), as np.lexsort((sp, seg))."""
+    o1 = torch.sort(sp, stable=True).indices
+    o2 = torch.sort(seg[o1], stable=True).indices
+    return o1[o2]
+
+
+def near_adapt_batch(sim, reqs, device="cpu", H=None):
+    """Near-region nodes for the requests [(s, x, t, a, b, base), ...]; returns a list of numpy arrays."""
     ip = sim.integration_params
     tr = sim.DF_tracker
     out = [np.asarray(r[5], dtype=float) for r in reqs]
     res_z = sim._deposition_resolution()[0]
     if not res_z > 0:
         return out
-    solve = sim._band_solver
+    dev = torch.device(device)
+    if H is None:
+        H = History.from_tracker(tr, dev)
     t = reqs[0][2]
     delta = ip.near_adapt_scan_dz * res_z
     n_hist = len(tr.time_log)
@@ -130,72 +150,82 @@ def near_adapt_batch(sim, reqs):
     act = [i for i, r in enumerate(reqs) if np.size(r[5]) >= 3]
     if not act:
         return out
-    S = np.array([reqs[i][0] for i in act])
-    X = np.array([reqs[i][1] for i in act])
-    # flat arrays of all active points: segment id, s', and the scan
-    seg = np.concatenate([np.full(np.size(reqs[i][5]), j) for j, i in enumerate(act)])
-    sp = np.concatenate([np.asarray(reqs[i][5], dtype=float) for i in act])
-    zr, rho = _scan(sim, solve, S[seg], X[seg], t, sp, ip.near_adapt_scan_iter)
+    T = lambda a, dt=F64: torch.as_tensor(np.asarray(a), dtype=dt, device=dev)
     n_seg = len(act)
-    done = np.zeros(n_seg, dtype=bool)
-    for _ in range(4):
-        size = np.bincount(seg, minlength=n_seg)
-        done |= size >= ip.near_adapt_max_scan
-        same = seg[1:] == seg[:-1]                          # interval j = (j, j+1) inside a segment
-        ds = np.diff(sp)
-        dz = np.abs(np.diff(zr))
-        lo = np.fmin(zr[:-1], zr[1:])
-        hi = np.fmax(zr[:-1], zr[1:])
-        edge = (np.isnan(zr[:-1]) != np.isnan(zr[1:])) & (ds > delta)
-        need = same & (((dz > delta) & (hi > z_lo) & (lo < z_hi)) | edge) & ~done[seg[:-1]]
-        sg = seg[:-1][need]
-        done |= np.bincount(sg, minlength=n_seg) == 0       # a segment with nothing to split stops
-        if not need.any():
-            break
-        k = np.where(edge, 2, np.minimum(np.ceil(np.nan_to_num(dz, nan=0.0) / delta), 64)).astype(int)[need]
-        room = np.maximum(ip.near_adapt_max_scan - size, 0)
-        want = np.bincount(sg, weights=k - 1, minlength=n_seg)
-        over = want > room
-        if over.any():
-            f = room / np.maximum(want, 1)
-            k = np.where(over[sg], np.maximum(1, np.floor(k * f[sg])), k).astype(int)
-        a0, a1 = sp[:-1][need], sp[1:][need]
-        idx = np.repeat(np.arange(k.size), k - 1)
-        j = np.arange(idx.size) - np.repeat(np.cumsum(k - 1) - (k - 1), k - 1) + 1
-        new = a0[idx] + (a1[idx] - a0[idx]) * j / k[idx]
-        if new.size == 0:
-            break
-        nseg = sg[idx]
-        zm, rm = _scan(sim, solve, S[nseg], X[nseg], t, new, ip.near_adapt_scan_iter)
-        # merge per segment, sorted, duplicates dropped (the old point kept), as np.unique does
-        seg_all = np.concatenate([seg, nseg])
-        sp_all = np.concatenate([sp, new])
-        order = np.lexsort((sp_all, seg_all))
-        seg_all, sp_all = seg_all[order], sp_all[order]
-        keep = np.r_[True, (seg_all[1:] != seg_all[:-1]) | (sp_all[1:] != sp_all[:-1])]
-        seg, sp = seg_all[keep], sp_all[keep]
-        zr = np.concatenate([zr, zm])[order][keep]
-        rho = np.concatenate([rho, rm])[order][keep]
-    if (np.bincount(seg, minlength=n_seg) >= ip.near_adapt_max_scan).any():
+    S = T([reqs[i][0] for i in act])
+    X = T([reqs[i][1] for i in act])
+    sizes0 = [np.size(reqs[i][5]) for i in act]
+    seg = T(np.repeat(np.arange(n_seg), sizes0), torch.long)
+    sp = T(np.concatenate([np.asarray(reqs[i][5], dtype=float) for i in act]))
+    with torch.no_grad():
+        zr, rho = _scan(sim, H, S[seg], X[seg], t, sp, ip.near_adapt_scan_iter)
+        done = torch.zeros(n_seg, dtype=torch.bool, device=dev)
+        max_scan = ip.near_adapt_max_scan
+        for _ in range(4):
+            size = torch.bincount(seg, minlength=n_seg)
+            done |= size >= max_scan
+            same = seg[1:] == seg[:-1]                      # interval j = (j, j+1) inside a segment
+            ds = sp[1:] - sp[:-1]
+            dz = (zr[1:] - zr[:-1]).abs()
+            lo = torch.fmin(zr[:-1], zr[1:])
+            hi = torch.fmax(zr[:-1], zr[1:])
+            edge = (torch.isnan(zr[:-1]) != torch.isnan(zr[1:])) & (ds > delta)
+            need = same & (((dz > delta) & (hi > z_lo) & (lo < z_hi)) | edge) & ~done[seg[:-1]]
+            sg = seg[:-1][need]
+            done |= torch.bincount(sg, minlength=n_seg) == 0   # a segment with nothing to split stops
+            if not bool(need.any()):
+                break
+            k = torch.where(edge, torch.full_like(dz, 2.0),
+                            torch.clamp(torch.ceil(torch.nan_to_num(dz, nan=0.0) / delta), max=64.0))[need].long()
+            room = torch.clamp(max_scan - size, min=0)
+            want = torch.zeros(n_seg, dtype=torch.long, device=dev).index_add(0, sg, k - 1)
+            over = want > room
+            if bool(over.any()):
+                f = room.to(F64) / torch.clamp(want, min=1).to(F64)
+                k = torch.where(over[sg], torch.clamp(torch.floor(k.to(F64) * f[sg]), min=1.0).long(), k)
+            a0, a1 = sp[:-1][need], sp[1:][need]
+            km1 = k - 1
+            idx = torch.repeat_interleave(torch.arange(k.numel(), device=dev), km1)
+            if idx.numel() == 0:
+                break
+            j = torch.arange(idx.numel(), device=dev) - torch.repeat_interleave(torch.cumsum(km1, 0) - km1, km1) + 1
+            new = a0[idx] + (a1[idx] - a0[idx]) * j.to(F64) / k[idx].to(F64)
+            nseg = sg[idx]
+            zm, rm = _scan(sim, H, S[nseg], X[nseg], t, new, ip.near_adapt_scan_iter)
+            # merge per segment, sorted, duplicates dropped (the old point kept), as np.unique does
+            seg_all = torch.cat([seg, nseg])
+            sp_all = torch.cat([sp, new])
+            order = _sort_by_seg(seg_all, sp_all)
+            seg_all, sp_all = seg_all[order], sp_all[order]
+            keep = torch.ones(seg_all.numel(), dtype=torch.bool, device=dev)
+            keep[1:] = (seg_all[1:] != seg_all[:-1]) | (sp_all[1:] != sp_all[:-1])
+            seg, sp = seg_all[keep], sp_all[keep]
+            zr = torch.cat([zr, zm])[order][keep]
+            rho = torch.cat([rho, rm])[order][keep]
+        counts = torch.bincount(seg, minlength=n_seg)
+        hit = bool((counts >= max_scan).any())
+        sp_np, rho_np, cnt = sp.cpu().numpy(), rho.cpu().numpy(), counts.cpu().numpy()
+    if hit:
         sim._note('adapt_scan', f'  [near_adapt] WARNING at s = {t:.4f} m: the column scan hit '
                                 f'near_adapt_max_scan = {ip.near_adapt_max_scan} points before resolving '
                                 f'{delta*1e6:.3g} um of retarded z per interval.', every_rank=True)
     # the final per-point steps of _g_near_adapt_nodes, in one numba pass over the segments
-    bounds = np.r_[0, np.cumsum(np.bincount(seg, minlength=n_seg))].astype(np.int64)
+    bounds = np.r_[0, np.cumsum(cnt)].astype(np.int64)
     floor = ip.near_cell * sim.beam._sigma_x_transform
     g = ip.near_grade
     use_floor = bool(ip.near_cell and g and floor > 0.0)
+    S_np = np.array([reqs[i][0] for i in act], dtype=float)
     A = np.array([reqs[i][3] for i in act], dtype=float)
     B = np.array([reqs[i][4] for i in act], dtype=float)
-    base_n = np.array([np.size(reqs[i][5]) for i in act], dtype=np.int64)
-    nodes, counts, capped = _final_nodes(sp, rho, bounds, S.astype(float), A, B, base_n, float(floor), float(g),
-                                         use_floor, float(ip.near_adapt_eps), float(np.log(ip.near_adapt_max_ratio)),
-                                         int(ip.near_adapt_max_nodes))
+    base_n = np.array(sizes0, dtype=np.int64)
+    nodes, counts_f, capped = _final_nodes(sp_np, rho_np, bounds, S_np, A, B, base_n, float(floor), float(g),
+                                           use_floor, float(ip.near_adapt_eps), float(np.log(ip.near_adapt_max_ratio)),
+                                           int(ip.near_adapt_max_nodes))
     # nodes + [a, s, b], sorted and unique per segment, inside [a, b]
-    has = counts > 0
-    nseg_id = np.repeat(np.arange(n_seg), counts)
+    has = counts_f > 0
+    nseg_id = np.repeat(np.arange(n_seg), counts_f)
     extra_id = np.repeat(np.flatnonzero(has), 3)
-    extra = np.stack([A, S, B], axis=1)[has].ravel()
+    extra = np.stack([A, S_np, B], axis=1)[has].ravel()
     ids = np.concatenate([nseg_id, extra_id])
     vals = np.concatenate([nodes, extra])
     order = np.lexsort((vals, ids))
