@@ -148,15 +148,25 @@ class TorchWake:
             return checkpoint(fn, a, use_reentrant=False)
         return fn(a)
 
-    def _eval(self, H, obs_pt, pt, xp, sp, taper, t):
+    @staticmethod
+    def _obs_nodes(obs_pt, pt, n_rep):
         """
-        gz, gx at nodes at time t; pt: (n,) point index into obs_pt; taper: (R1, R2, ki) per node.
+        The observer quantities per node: gathered once per column (pt: point index per column) and
+        broadcast to its n_rep nodes. Gathering per node instead (millions of reads of ~200 rows)
+        made the backward pass's accumulating scatter 18 ms per call (progress_gpu.md 18); the
+        broadcast's backward is a plain sum.
+        """
+        o = obs_pt[pt]
+        return o[:, None, :].expand(-1, n_rep, -1).reshape(-1, o.shape[-1])
+
+    def _eval(self, H, obs, xp, sp, taper, t):
+        """
+        gz, gx at nodes at time t; obs: (n, 9) observer quantities per node; taper: (R1, R2, ki) per node.
         t is passed, not read from the beam: a checkpointed chunk is re-evaluated in the backward
         pass, when the beam has moved on.
         """
         ip = self.sim.integration_params
-        obs = obs_pt[pt].unbind(-1)
-        return self._integrand(H, self.orbit, obs, xp, sp, t, taper, ip.transverse_terms == 'W1')
+        return self._integrand(H, self.orbit, obs.unbind(-1), xp, sp, t, taper, ip.transverse_terms == 'W1')
 
     def _columns(self, H, obs_pt, C, idx, offs, h):
         """sum_k f(lo + offs_k * h) over the nodes of the columns idx, for W and F."""
@@ -169,7 +179,7 @@ class TorchWake:
             j = idx[a:a + per]
             xp = (C['lo'][j, None] + offs[None, :] * h[a:a + per, None]).reshape(-1)
             rep = lambda v: v[j, None].expand(-1, n_off).reshape(-1)
-            gz, gx = self._eval(H, obs_pt, rep(C['pt']), xp, rep(C['sp']),
+            gz, gx = self._eval(H, self._obs_nodes(obs_pt, C['pt'][j], n_off), xp, rep(C['sp']),
                                 (rep(C['R1']), rep(C['R2']), rep(C['ki'])), t)
             return gz.view(-1, n_off).sum(1), gx.view(-1, n_off).sum(1)
         for a in range(0, idx.numel(), per):
@@ -241,7 +251,7 @@ class TorchWake:
             j = idx[a:a + per]
             xp = (C['lo'][j, None] + frac[None, :] * width[j, None]).reshape(-1)
             rep = lambda v: v[j, None].expand(-1, n_off).reshape(-1)
-            gz, gx = self._eval(H, obs_pt, rep(C['pt']), xp, rep(C['sp']),
+            gz, gx = self._eval(H, self._obs_nodes(obs_pt, C['pt'][j], n_off), xp, rep(C['sp']),
                                 (rep(C['R1']), rep(C['R2']), rep(C['ki'])), t)
             return (gz.view(-1, n_off) * trap).sum(1), (gx.view(-1, n_off) * trap).sum(1)
         for a in range(0, idx.numel(), per):
@@ -316,7 +326,7 @@ class TorchWake:
             sp = (s[sl, None, None] + r[:, :, None] * sphi[None, None, :]).reshape(-1)
             q = r.shape[0]
             rep = lambda v: v[:, None].expand(-1, nr * nphi).reshape(-1)
-            gz, gx = self._eval(H, obs_pt, rep(pid_t[sl]), xp, sp,
+            gz, gx = self._eval(H, self._obs_nodes(obs_pt, pid_t[sl], nr * nphi), xp, sp,
                                 (rep(R1[sl]), rep(R2[sl]), torch.ones(q * nr * nphi, dtype=F64, device=self.device)), t)
             jac = (r * dr[:, None] * dphi)[:, :, None].expand(-1, -1, nphi).reshape(q, -1)
             return (gz.view(q, -1) * jac).sum(1), (gx.view(q, -1) * jac).sum(1)

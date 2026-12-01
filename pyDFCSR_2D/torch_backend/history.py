@@ -11,6 +11,8 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 
+from .gather import take
+
 F64 = torch.float64
 
 
@@ -168,7 +170,7 @@ class Orbit:
         i0 = x0i.clamp(0, n - 1)
         i1 = x1i.clamp(0, n - 1)
         xd = (q - x0).unsqueeze(-1)
-        v = self.table[i0] * (1 - xd) + self.table[i1] * xd
+        v = take(self.table, i0) * (1 - xd) + take(self.table, i1) * xd
         v = torch.where(valid.unsqueeze(-1), v, torch.zeros_like(v))
         # computed unconditionally (no data-dependent branch, so torch.compile sees one graph)
         before = s <= self.min_s - self.delta_s
@@ -183,6 +185,6 @@ class Orbit:
         """Curvature of the element each s' falls in; 0 past the end and before s' = 0."""
         nd = self.dist.shape[0]
         k = torch.searchsorted(self.dist, sp, right=True)
-        r = self.rho_el[k.clamp(max=nd - 1)]
+        r = take(self.rho_el, k.clamp(max=nd - 1))
         r = torch.where(k < nd, r, torch.zeros_like(r))
         return torch.where(sp < 0.0, torch.zeros_like(r), r)

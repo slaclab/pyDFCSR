@@ -6,6 +6,8 @@ results agree with the numba kernel to round-off, not bit for bit.
 """
 import torch
 
+from .gather import take
+
 
 def bspline3(x):
     """Cubic B-spline B3(x), support [-2, 2] (interp3D.cubic_bspline_w)."""
@@ -60,15 +62,16 @@ def frame(H, z, t):
     k1 = k + 1
 
     def lin(arr):
-        return b * arr[k] + a * arr[k1]
+        return b * take(arr, k) + a * take(arr, k1)
 
     def loglin(arr):
-        return torch.exp(b * torch.log(arr[k]) + a * torch.log(arr[k1]))
+        return torch.exp(b * torch.log(take(arr, k)) + a * torch.log(take(arr, k1)))
 
     z_bar = lin(H.z_bar)
     if H.blend_code == 0:
-        p_a = b * _poly(H.poly[k], z) + a * _poly(H.poly[k1], z)
-        dp_a = b * _poly_deriv(H.poly[k], z) + a * _poly_deriv(H.poly[k1], z)
+        P0, P1 = take(H.poly, k), take(H.poly, k1)
+        p_a = b * _poly(P0, z) + a * _poly(P1, z)
+        dp_a = b * _poly_deriv(P0, z) + a * _poly_deriv(P1, z)
         xi_bar = lin(H.xi_bar)
         s_xi, s_z = loglin(H.sigma_xi), loglin(H.sigma_z)
     else:

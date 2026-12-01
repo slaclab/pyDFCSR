@@ -177,3 +177,20 @@ def test_cuda_runs_are_bit_reproducible():
     integ = {'near_adapt': True, 'near_adapt_x': True}
     a, b = (make_golden_2d.run_case(dep, csr, extra_integ=integ) for _ in range(2))
     assert [k for k in a if not np.array_equal(a[k], b[k])] == []
+
+
+def test_take_gradient_matches_indexing():
+    """gather.take: same values and gradients as table[idx], for spans below and above SPAN."""
+    import torch
+    from pyDFCSR_2D.torch_backend.gather import SPAN, take
+    g = torch.Generator().manual_seed(1)
+    for n, lo, hi, cols in ((5, 0, 5, ()), (2040, 700, 730, (6,)), (2040, 0, 2040, (2,))):
+        T = torch.randn(n, *cols, generator=g, dtype=torch.float64, requires_grad=True)
+        idx = torch.randint(lo, hi, (20000,), generator=g)
+        w = torch.randn(20000, *cols, generator=g, dtype=torch.float64)
+        assert (hi - lo <= SPAN) == (n != 2040 or hi - lo == 30)
+        ref, = torch.autograd.grad((T[idx] * w).sum(), T)
+        y = take(T, idx)
+        assert torch.equal(y, T[idx])
+        got, = torch.autograd.grad((y * w).sum(), T)
+        assert torch.allclose(got, ref, rtol=1e-12, atol=1e-12)

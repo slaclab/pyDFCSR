@@ -840,3 +840,54 @@ chicane's (§9: 0.6x). Not yet profiled.
 
 Next: the thin-beam chicane, to see whether the 4.5x difference between the 1D and 2D chicane
 θ-gradients (§13) is physics.
+
+## 18. The slow backward pass: gathers from tables with few distinct rows (2026-11-30)
+
+**Symptom.** In the dipole check (§17) the 2D backward pass took 26–30× the forward pass, against
+0.6× on the chicane in §10. With one observable on the coarse 20k dipole: forward 8.6 s, backward
+132.8 s (15×).
+
+**Not deterministic mode.** The first suspect was `torch_deterministic` (§16), which was switched on
+between the two measurements. With it off, the backward pass took 128.6 s, and the gradients were
+the same to all printed digits.
+
+**The profile** (`test/gpu_diff/profile_backward.py --prof`): 93% of the backward pass's CUDA time
+(120 of 128 s) was one operator, `aten::_index_put_impl_` → `indexing_backward_kernel`. That is the
+backward pass of a gather `table[idx]`: an accumulating scatter. PyTorch's CUDA kernel for it sorts
+the indices and sums each run of equal indices serially, in deterministic mode or not. A
+microbenchmark (2M indices) shows the cost depends on the duplication: a 75 000-row table costs
+0.7 ms, a 20-row table 8 ms (17 ms with 2 columns), a 2-row table 65 ms (195 ms with 2 columns).
+
+Grouped by input shape, the slow calls were:
+
+| table | calls | time | why its rows are few |
+|---|---|---|---|
+| orbit table (2040 × 6) | 424 | 19.2 s (45–74 ms per call) | one chunk's nodes lie in a narrow s′ range, so they read a few dozen of the 2040 rows |
+| history frame quantities (29–50 snapshots; z_bar, σ_ξ, σ_z, poly, curvature, at k and k+1) | 96 per table | 3.2 s per table (34 ms per call) | every node reads one of a few dozen snapshots |
+| element curvatures (2 elements) | | (part of the first profile's 96 s) | 2 rows |
+
+**Fix** (`torch_backend/gather.py`, `take(table, idx)`). A gather whose backward pass checks the span of the
+indices. When they cover at most 64 consecutive rows (`SPAN`), the gradient is one masked sum per row
+of the span. That is deterministic (plain reductions) and costs 64 passes over the gradient at most,
+whatever the duplication. Otherwise it is the regular scatter. Used for the frame lookups
+(`interp.frame`), the orbit table (`Orbit.vectors`) and the element curvatures (`Orbit.curvature`).
+Two alternatives were measured and rejected: `segment_reduce` (it also sums each segment serially:
+6–11 ms for 20 rows) and a one-hot GEMM (fp64 GEMM is slow on this card: 28 ms for 100 rows).
+Gathering the observer quantities once per column instead of per node (`TorchWake._obs_nodes`) was
+also tried. It changed nothing measurable (89 s) and stays because it is no slower and does less work.
+
+| coarse 20k dipole, deterministic | forward | backward | ratio |
+|---|---|---|---|
+| before | 8.6 s | 132.8 s | 15.5× |
+| span gather for ≤ 24-row tables only | 8.7 s | 86.3 s | 9.9× |
+| span gather, span-based for every lookup above | 11.0 s | **22.2 s** | **2.0×** |
+
+The gradients are the same as before to all printed digits (⟨W⟩ = −0.032911714, dW/dθ =
+−1.16312984e-01, dW/dσ_z = 9.20702209e+02). Tests: `test_take_gradient_matches_indexing`, plus the
+torch backend, differentiable and beam-parameter suites (23 passed, including CUDA plain and
+compiled).
+
+Why the chicane of §10 was not affected as much: its lattice table has many more rows per chunk
+span (11 elements, longer lattice), and its 1e6-particle runs spend more of the backward pass in the
+particle-sized operations. The 20k chicane with compilation, f = 1 of the chirp scan (§19), took 1463 s
+for its 2D + 1D gradient runs before this fix.

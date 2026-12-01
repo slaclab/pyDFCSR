@@ -1,0 +1,99 @@
+
+=== backward profile 2026-11-30 15:20: dipole, N = 20000, coarse, sigma_x = 3.2e-06, device cuda
+  [nodet] forward 9.9 s, backward 128.6 s (12.9x); <W> = -0.032911714, dW/dtheta = -1.16312984e-01, dW/dsigma_z = 9.20702209e+02
+  [det] forward 8.6 s, backward 132.8 s (15.5x); <W> = -0.032911714, dW/dtheta = -1.16312984e-01, dW/dsigma_z = 9.20702209e+02
+
+=== backward profile 2026-11-30 15:25: dipole, N = 20000, coarse, sigma_x = 3.2e-06, device cuda
+  [nodet] forward 10.4 s, backward 147.3 s (14.1x)  (profiled); <W> = -0.032911714, dW/dtheta = -1.16312984e-01, dW/dsigma_z = 9.20702209e+02
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                 aten::_index_put_impl_         0.11%     284.107ms         1.49%        3.733s     271.571us      119.766s        93.49%      120.083s       8.735ms         13747  
+void (anonymous namespace)::indexing_backward_kernel...         0.00%       0.000us         0.00%       0.000us       0.000us       96.024s        74.95%       96.024s      19.713ms          4871  
+void (anonymous namespace)::indexing_backward_kernel...         0.00%       0.000us         0.00%       0.000us       0.000us       23.329s        18.21%       23.329s       2.628ms          8876  
+                                              aten::mul         0.66%        1.643s        23.77%       59.557s     201.826us        3.390s         2.65%        3.390s      11.489us        295091  
+void at::native::vectorized_elementwise_kernel<2, at...         0.00%       0.000us         0.00%       0.000us       0.000us        1.867s         1.46%        1.867s      14.813us        126037  
+void at::native::vectorized_elementwise_kernel<2, at...         0.00%       0.000us         0.00%       0.000us       0.000us        1.844s         1.44%        1.844s      10.718us        172082  
+void at::native::elementwise_kernel<128, 2, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us        1.225s         0.96%        1.225s      36.365us         33693  
+                                             aten::add_         0.08%     197.765ms         4.52%       11.315s     127.312us        1.093s         0.85%        1.093s      12.302us         88875  
+                                              aten::add         0.10%     257.974ms         4.77%       11.953s     183.655us        1.001s         0.78%        1.001s      15.377us         65086  
+                                              aten::div         0.10%     253.447ms         6.31%       15.801s     284.407us     486.187ms         0.38%     486.187ms       8.751us         55556  
+                                              aten::sum         0.03%      79.385ms         0.32%     808.615ms      60.107us     375.052ms         0.29%     375.179ms      27.888us         13453  
+void at::native::reduce_kernel<512, 1, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us     372.303ms         0.29%     372.303ms      28.166us         13218  
+void at::native::vectorized_elementwise_kernel<2, at...         0.00%       0.000us         0.00%       0.000us       0.000us     339.210ms         0.26%     339.210ms      17.298us         19610  
+                                            aten::index         0.06%     147.408ms         0.67%        1.671s     101.138us     335.272ms         0.26%     337.967ms      20.456us         16522  
+void at_cuda_detail::cub::detail::radix_sort::Device...         0.00%       0.000us         0.00%       0.000us       0.000us     301.427ms         0.24%     301.427ms      10.690us         28198  
+                                              aten::sub         0.07%     185.119ms         2.14%        5.372s     114.103us     271.315ms         0.21%     271.315ms       5.762us         47084  
+void at::native::index_elementwise_kernel<128, 4, at...         0.00%       0.000us         0.00%       0.000us       0.000us     224.573ms         0.18%     224.573ms      13.999us         16042  
+                                              aten::cat         0.00%       9.405ms         0.01%      17.926ms      15.295us     180.302ms         0.14%     180.302ms     153.842us          1172  
+                                            aten::where         0.07%     171.506ms         1.12%        2.797s      65.282us     178.236ms         0.14%     270.035ms       6.302us         42852  
+void at::native::vectorized_elementwise_kernel<2, at...         0.00%       0.000us         0.00%       0.000us       0.000us     165.552ms         0.13%     165.552ms      10.656us         15536  
+                                        aten::remainder         0.03%      67.320ms         0.10%     258.263ms      18.635us     153.996ms         0.12%     153.996ms      11.112us         13859  
+void at::native::vectorized_elementwise_kernel<2, at...         0.00%       0.000us         0.00%       0.000us       0.000us     153.996ms         0.12%     153.996ms      11.112us         13859  
+                                            aten::fill_         0.03%      80.780ms         0.25%     634.620ms      16.398us     146.722ms         0.11%     146.722ms       3.791us         38701  
+void at::native::vectorized_elementwise_kernel<2, at...         0.00%       0.000us         0.00%       0.000us       0.000us     146.722ms         0.11%     146.722ms       3.791us         38701  
+void at::native::elementwise_kernel<128, 2, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us     142.501ms         0.11%     142.501ms       7.830us         18199  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 250.514s
+Self CUDA time total: 128.111s
+
+
+=== backward profile 2026-11-30 15:33: dipole, N = 20000, coarse, sigma_x = 3.2e-06, device cuda
+  [nodet] forward 9.9 s, backward 85.6 s (8.6x); <W> = -0.032911714, dW/dtheta = -1.16312984e-01, dW/dsigma_z = 9.20702209e+02
+  [det] forward 8.7 s, backward 86.3 s (9.9x); <W> = -0.032911714, dW/dtheta = -1.16312984e-01, dW/dsigma_z = 9.20702209e+02
+
+=== backward profile 2026-11-30 15:37: dipole, N = 20000, coarse, sigma_x = 3.2e-06, device cuda
+  [nodet] forward 10.2 s, backward 110.0 s (10.8x)  (profiled); <W> = -0.032911714, dW/dtheta = -1.16312984e-01, dW/dsigma_z = 9.20702209e+02
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                 aten::_index_put_impl_         0.16%     264.358ms         1.74%        2.964s     252.690us       79.132s        89.92%       79.418s       6.770ms         11731  
+void (anonymous namespace)::indexing_backward_kernel...         0.00%       0.000us         0.00%       0.000us       0.000us       51.927s        59.00%       51.927s      18.188ms          2855  
+void (anonymous namespace)::indexing_backward_kernel...         0.00%       0.000us         0.00%       0.000us       0.000us       26.817s        30.47%       26.817s       3.021ms          8876  
+                                              aten::mul         0.91%        1.546s        15.02%       25.520s      81.025us        3.551s         4.03%        3.551s      11.274us        314963  
+void at::native::vectorized_elementwise_kernel<2, at...         0.00%       0.000us         0.00%       0.000us       0.000us        1.976s         2.24%        1.976s      10.185us        193970  
+void at::native::vectorized_elementwise_kernel<2, at...         0.00%       0.000us         0.00%       0.000us       0.000us        1.922s         2.18%        1.922s      15.251us        126037  
+void at::native::elementwise_kernel<128, 2, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us        1.260s         1.43%        1.260s      37.410us         33693  
+                                             aten::add_         0.12%     202.213ms         7.04%       11.957s     134.541us        1.120s         1.27%        1.120s      12.599us         88875  
+                                              aten::add         0.16%     269.294ms         9.43%       16.028s     246.258us        1.031s         1.17%        1.031s      15.844us         65086  
+                                              aten::sum         0.15%     247.277ms         0.51%     870.051ms      24.619us     552.788ms         0.63%     552.916ms      15.645us         35341  
+void at::native::reduce_kernel<512, 1, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us     537.390ms         0.61%     537.390ms      15.308us         35106  
+                                              aten::div         0.30%     501.313ms         4.41%        7.494s     134.893us     488.377ms         0.55%     488.377ms       8.791us         55556  
+                                            aten::index         0.08%     135.698ms         0.90%        1.525s     104.446us     343.751ms         0.39%     346.476ms      23.728us         14602  
+void at::native::vectorized_elementwise_kernel<2, at...         0.00%       0.000us         0.00%       0.000us       0.000us     341.065ms         0.39%     341.065ms      17.392us         19610  
+void at_cuda_detail::cub::detail::radix_sort::Device...         0.00%       0.000us         0.00%       0.000us       0.000us     286.082ms         0.33%     286.082ms      10.887us         26278  
+                                              aten::sub         0.11%     194.296ms         5.10%        8.672s     184.190us     275.800ms         0.31%     275.800ms       5.858us         47084  
+void at::native::index_elementwise_kernel<128, 4, at...         0.00%       0.000us         0.00%       0.000us       0.000us     230.280ms         0.26%     230.280ms      16.306us         14122  
+                                              aten::cat         0.01%      22.479ms         0.04%      61.962ms      19.436us     189.467ms         0.22%     189.467ms      59.431us          3188  
+                                            aten::where         0.11%     179.949ms         0.85%        1.445s      33.729us     177.957ms         0.20%     269.650ms       6.293us         42852  
+void at::native::vectorized_elementwise_kernel<2, at...         0.00%       0.000us         0.00%       0.000us       0.000us     168.373ms         0.19%     168.373ms      10.838us         15536  
+                                            aten::fill_         0.05%      81.331ms         0.20%     335.576ms       9.147us     147.129ms         0.17%     147.129ms       4.011us         36685  
+void at::native::vectorized_elementwise_kernel<2, at...         0.00%       0.000us         0.00%       0.000us       0.000us     147.129ms         0.17%     147.129ms       4.011us         36685  
+                                        aten::remainder         0.04%      63.177ms         0.10%     171.499ms      14.481us     145.194ms         0.16%     145.194ms      12.260us         11843  
+void at::native::vectorized_elementwise_kernel<2, at...         0.00%       0.000us         0.00%       0.000us       0.000us     145.194ms         0.16%     145.194ms      12.260us         11843  
+void at::native::elementwise_kernel<128, 2, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us     142.027ms         0.16%     142.027ms       7.804us         18199  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 169.901s
+Self CUDA time total: 88.007s
+
+
+=== backward profile 2026-11-30 15:43: dipole, N = 20000, coarse, sigma_x = 3.2e-06, device cuda
+  [det] forward 10.4 s, backward 89.0 s (8.6x); <W> = -0.032911714, dW/dtheta = -1.16312984e-01, dW/dsigma_z = 9.20702209e+02
+
+=== backward profile 2026-11-30 15:45: dipole, N = 20000, coarse, sigma_x = 3.2e-06, device cuda
+  [det] forward 10.3 s, backward 112.9 s (11.0x)  (profiled); <W> = -0.032911714, dW/dtheta = -1.16312984e-01, dW/dsigma_z = 9.20702209e+02
+  index_put   77.72 s, 13683 calls
+
+=== backward profile 2026-11-30 15:52: dipole, N = 20000, coarse, sigma_x = 3.2e-06, device cuda
+  [det] forward 10.5 s, backward 116.1 s (11.1x)  (profiled); <W> = -0.032911714, dW/dtheta = -1.16312984e-01, dW/dsigma_z = 9.20702209e+02
+  index_put   12.47 s, 168 calls, shapes [[2040, 6], [], [522000, 6], [], []]
+  index_put    6.73 s, 256 calls, shapes [[2040, 6], [], [524280, 6], [], []]
+  index_put    3.24 s, 96 calls, shapes [[45], [], [522000], [], []]
+  index_put    3.23 s, 96 calls, shapes [[29], [], [522000], [], []]
+  index_put    3.23 s, 96 calls, shapes [[40], [], [522000], [], []]
+  index_put    3.23 s, 96 calls, shapes [[50], [], [522000], [], []]
+  index_put    3.23 s, 96 calls, shapes [[37], [], [522000], [], []]
+  index_put    3.22 s, 96 calls, shapes [[34], [], [522000], [], []]
+
+=== backward profile 2026-11-30 15:59: dipole, N = 20000, coarse, sigma_x = 3.2e-06, device cuda
+  [det] forward 11.0 s, backward 22.2 s (2.0x); <W> = -0.032911714, dW/dtheta = -1.16312984e-01, dW/dsigma_z = 9.20702209e+02
