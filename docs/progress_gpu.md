@@ -879,15 +879,14 @@ also tried. It changed nothing measurable (89 s) and stays because it is no slow
 | coarse 20k dipole, deterministic | forward | backward | ratio |
 |---|---|---|---|
 | before | 8.6 s | 132.8 s | 15.5× |
-| span gather for ≤ 24-row tables only | 8.7 s | 86.3 s | 9.9× |
-| span gather, span-based for every lookup above | 11.0 s | **22.2 s** | **2.0×** |
+| masked-sum backward for tables of ≤ 24 rows only (first version) | 8.7 s | 86.3 s | 9.9× |
+| span-based masked sum for every lookup above | 11.0 s | **22.2 s** | **2.0×** |
 
 The gradients are the same as before to all printed digits (⟨W⟩ = −0.032911714, dW/dθ =
 −1.16312984e-01, dW/dσ_z = 9.20702209e+02). Tests: `test_take_gradient_matches_indexing`, plus the
 torch backend, differentiable and beam-parameter suites (23 passed, including CUDA plain and
 compiled).
 
-Why the chicane of §10 was not affected as much: its lattice table has many more rows per chunk
-span (11 elements, longer lattice), and its 1e6-particle runs spend more of the backward pass in the
-particle-sized operations. The 20k chicane with compilation, f = 1 of the chirp scan (§19), took 1463 s
+Why the 1e6 chicane of §10 had a backward pass of only 0.6× its forward pass is not verified. Its
+forward pass also ran the 1e6-particle numpy structure, which makes the ratio smaller. The 20k chicane with compilation, f = 1 of the chirp scan (§19), took 1463 s
 for its 2D + 1D gradient runs before this fix.
