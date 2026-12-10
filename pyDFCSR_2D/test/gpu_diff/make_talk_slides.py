@@ -245,23 +245,21 @@ picture(s, 'causal_edge.png', 1.75, 3.95, w=9.8)
 
 # 9 -------------------------------------------------------------------------------- density history
 s = content_slide('The co-moving density history', None, 9)
-textbox(s, 0.5, 1.5, 7.0, 5.5, [
-    ('Each snapshot is deposited on a fixed grid in the beam\'s own normalised frame, u = (x − x̄(z))/σξ, '
-     'w = (z − z̄)/σz (tilt and curvature of the ridge removed), with a cubic B-spline.', B),
-    ('Gaussian smoothing by FFT with analytic derivatives: ∂ρ/∂x′, ∂ρ/∂z′, ∂v_x/∂x′ are exact derivatives of the '
-     'stored ρ, v_x. That consistency is a numerical requirement here, because the cancellation amplifies any '
-     'mismatch by C.', B),
-    ('Windows on the charge (rms / quantile / peak / auto) resolve µm current spikes on a long pedestal.', B),
-    ('Between snapshots the frame is blended (orientation from blended second moments), not the field: no ghosting '
-     'of a tilted ribbon.', B),
-    ('The history is a ring buffer, trimmed to the formation-length reach.', B),
-], size=15)
-callout(s, 7.8, 1.6, 5.0, 4.8, [
-    ('What it bought', dict(bold=True, size=17)),
-    ('A 4 µm current spike at BC20: a lab-frame rms grid lost 51% of its CSR.', B),
-    ('A 2% halo at a hard grid edge: 2% wake error; with the deposit tapered in u: 0.1%.', B),
-    ('Cost: one deposit of 10⁶ particles ~0.1 s on the GPU, every step.', B),
-], size=15)
+textbox(s, 0.5, 1.4, 7.6, 2.8, [
+    ('Each snapshot is deposited (cubic B-spline) on a fixed grid in the beam\'s own frame: u = (x − x̄(z))/σξ, '
+     'w = (z − z̄)/σz, with the tilt and curvature of the ridge removed (a).', B),
+    ('FFT Gaussian smoothing with analytic derivatives (b, c): ∂ρ/∂u is the exact derivative of the stored ρ (d), '
+     'which the cancellation requires.', B),
+    ('Charge windows (rms / quantile / peak / auto) resolve µm spikes; between snapshots the frame is blended, not '
+     'the field; the history is trimmed to the formation-length reach.', B),
+], size=14)
+callout(s, 8.3, 1.45, 4.5, 2.25, [
+    ('What it bought', dict(bold=True, size=15)),
+    ('8× finer x cells than a lab-aligned grid with the same bins (this tilted beam).', B),
+    ('A 4 µm spike at BC20: an rms-window grid lost 51% of its CSR.', B),
+    ('A 2% halo at a hard grid edge: 2% wake error; tapered in u: 0.1%.', B),
+], size=13)
+picture(s, 'density_frame.png', 0.5, 4.2, w=12.3)
 
 # 10 -------------------------------------------------------------------------------- validation
 s = content_slide('Validation: steady-state CSR',
