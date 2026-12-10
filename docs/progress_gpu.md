@@ -1112,3 +1112,8 @@ and deposit; output in `benchmark_results/bc20_indranil/runs_gpu_2026-12-01/`):
 Along s the two runs differ by at most 6e-8 in the mean energy, 2e-5 in σ_E and 7e-5 in σ_x. That
 is the level of the round-off ties in the layout and refinement decisions. The Mac numba run gives
 −23.834 MeV. The 26.3 min matches the ~25 min predicted from the 10 m profile.
+
+**Housekeeping (2026-12-10).** The scripts `test_xi_bands.py`, `test_two_branch_bands.py` and
+`test_xi_bands_equiv.py` were deleted. They called the single-band locator `_retarded_xi_band` and
+toggled the `xi_bands` option, both removed in the 2026-11-27 cleanup, so they could no longer run.
+Their results are recorded in progress_comoving_interp.md.
