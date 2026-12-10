@@ -76,9 +76,23 @@ def theta_scan():
     plt.close(fig)
 
 
+def eq_causal():
+    fig = plt.figure(figsize=(6.4, 1.9))
+    L = [(0.97, r'$z^\prime = s^\prime - c\,t_{\rm ret} = z - \Delta(s^\prime),\qquad'
+                r'\Delta(s^\prime) = (s - s^\prime) - |\mathbf{r}(s) - \mathbf{r}(s^\prime)|$', 15),
+         (0.62, r'causal edge $s^\prime_c$:$\quad\Delta(s^\prime_c) = z - z_{\rm tail}$', 15),
+         (0.33, r'small angles: $\Delta \approx \frac{\ell^3}{24R^2}\,\frac{\ell + 4d}{\ell + d}$'
+                r'$\quad$ ($\ell$ before the exit, $d$ after it)', 15)]
+    for y, t, sz in L:
+        fig.text(0.01, y, t, fontsize=sz, va='top', color=INK)
+    fig.savefig(os.path.join(OUT, 'talk_eq_causal.png'), dpi=220, transparent=True, bbox_inches='tight', pad_inches=0.05)
+    plt.close(fig)
+
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     eq_retarded()
     gpu_times()
     theta_scan()
+    eq_causal()
     print('written to', os.path.abspath(OUT))
