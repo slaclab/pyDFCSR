@@ -165,7 +165,7 @@ def fig_dipole():
     a.set_xlabel('beam width σx [µm]')
     a.set_ylabel('2D ⟨W⟩ / analytic')
     a.legend(fontsize=10, loc='lower right')
-    a.set_title('Thin beams: lower loss only if the beam expands')
+    a.set_title('Thin beams: less loss only if expanding')
     a.grid(axis='y', color=GRID)
     save(fig, 'ad_vs_analytic.png')
 

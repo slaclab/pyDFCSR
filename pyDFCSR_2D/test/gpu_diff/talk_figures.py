@@ -1,0 +1,84 @@
+"""
+Extra figures for the algorithm talk (make_talk_slides.py). Numbers are from the logs:
+progress_gpu.md 12, 19, 22 and DFCSR_2D_methods.md. Writes benchmark_results/slides/talk_*.png.
+"""
+import os
+
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'benchmark_results', 'slides')
+B, O, A = '#2a78d6', '#eb6834', '#1baf7a'
+INK, MUTED, GRID = '#222', '#666', '#e6e6e6'
+plt.rcParams.update({'font.size': 13, 'axes.spines.top': False, 'axes.spines.right': False,
+                     'axes.edgecolor': '#999', 'xtick.color': MUTED, 'ytick.color': INK,
+                     'axes.titlesize': 14, 'axes.titleweight': 'bold', 'axes.titlelocation': 'left',
+                     'legend.frameon': False, 'mathtext.fontset': 'cm'})
+
+
+def eq_retarded():
+    fig = plt.figure(figsize=(7.2, 3.6))
+    L = [(0.96, r'$W(\mathbf{r},t)=W_1+W_2,\qquad t_{\rm ret}=t-|\mathbf{r}-\mathbf{r}^\prime|/c$', 17),
+         (0.70, r'$W_1=-c\!\int\!\frac{d^2r^\prime}{|\mathbf{r}^\prime-\mathbf{r}|}\,'
+                r'[\boldsymbol{\beta}-(\boldsymbol{\beta}\cdot\boldsymbol{\beta}^\prime)\boldsymbol{\beta}^\prime]\cdot'
+                r'\nabla^\prime\rho(\mathbf{r}^\prime,t_{\rm ret})$', 17),
+         (0.42, r'$W_2=c\!\int\!\frac{d^2r^\prime}{|\mathbf{r}^\prime-\mathbf{r}|}\,'
+                r'(\boldsymbol{\beta}\cdot\boldsymbol{\beta}^\prime)\,\rho^\prime\,\nabla^\prime\!\cdot\boldsymbol{\beta}^\prime$', 17),
+         (0.15, r'(and the transverse force $F_\perp$: same sources, $|\mathbf{r}-\mathbf{r}^\prime|^{-2,-3}$ kernels)', 13)]
+    for y, t, s in L:
+        fig.text(0.01, y, t, fontsize=s, va='top', color=INK)
+    fig.savefig(os.path.join(OUT, 'talk_eq_retarded.png'), dpi=220, transparent=True, bbox_inches='tight', pad_inches=0.05)
+    plt.close(fig)
+
+
+def gpu_times():
+    fig, a = plt.subplots(figsize=(8.6, 3.6))
+    rows = [('Mac (Apple Silicon), numba, 6 MPI ranks', 156, True),
+            ('RTX 5000 Ada workstation GPU, 28 Nov', 44.2, True),
+            ('RTX 5000 Ada, layout work moved to GPU, 1 Dec', 26.3, True),
+            ('1 × H100 (estimate)', 7, False)]
+    y = list(range(len(rows)))[::-1]
+    for yi, (lab, v, meas) in zip(y, rows):
+        a.barh(yi, v, color=B if meas else '#a9c9f0', height=0.55, hatch=None if meas else '//',
+               edgecolor='white' if meas else B, lw=0)
+        a.text(v + 2, yi, (f'{v:.0f} min' if v > 10 else '6–8 min') + ('' if meas else '  (estimate)'), va='center')
+    a.set_yticks(y)
+    a.set_yticklabels([r[0] for r in rows], fontsize=12)
+    a.set_xlim(0, 195)
+    a.set_xlabel('wall time [min]')
+    a.set_title('BC20, 1e6 particles: same result')
+    fig.tight_layout()
+    fig.savefig(os.path.join(OUT, 'talk_gpu_times.png'), dpi=200)
+    plt.close(fig)
+
+
+def theta_scan():
+    # progress_gpu.md 19: coarse 20k chicane at chirp f = 0.25
+    d = [-2, -1, -0.5, 0, 0.5, 1, 2]
+    e2 = [-215.16, -221.19, -218.40, -217.16, -217.34, -225.70, -230.27]
+    e1d = {-2: -216.643, 0: -222.340, 2: -228.140}
+    th0 = 0.0483
+    g_ad = 1.78319e4                                   # keV/rad, frozen structure
+    fig, a = plt.subplots(figsize=(8.6, 4.2))
+    a.plot(d, e2, 'o-', color=B, lw=2, ms=8, mec='white', mew=2, label='2D, each run decides its own structure')
+    xs = [-0.6, 0.6]
+    a.plot(xs, [e2[3] + g_ad * th0 * x / 100 for x in xs], color=O, lw=2.5,
+           label='2D autodiff at θ₀ (exact for the frozen structure)')
+    a.plot(list(e1d), list(e1d.values()), 's--', color=A, ms=7, label='1D model')
+    a.set_xlabel('change of the bend angle θ [%]')
+    a.set_ylabel('⟨ΔE⟩ [keV]')
+    a.grid(color=GRID)
+    a.legend(fontsize=11, loc='lower left')
+    a.set_title('Coarse chicane, weak sensitivity: gradient vs structure')
+    fig.tight_layout()
+    fig.savefig(os.path.join(OUT, 'talk_theta_scan.png'), dpi=200)
+    plt.close(fig)
+
+
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True)
+    eq_retarded()
+    gpu_times()
+    theta_scan()
+    print('written to', os.path.abspath(OUT))
