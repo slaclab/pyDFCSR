@@ -283,6 +283,21 @@ textbox(s, 0.5, 6.15, 12.3, 1.2, [
      'which 1D theory lacks. The gradients reproduce d ln W / d ln σz = −4/3 and d ln W / d ln θ = +2/3 to within 0.9%.', {}),
 ], size=14)
 
+# 10b -------------------------------------------------------------------------------- chicane 1D vs 2D
+s = content_slide('Chicane: 1D vs 2D vs 2D without F⊥',
+                  'Benchmark chicane: 5 GeV, 1 nC, 200 µm → 20 µm (6 kA); same tracking and 105 kicks in all three', 12)
+picture(s, 'talk_chicane_1d2d.png', 0.55, 1.65, w=12.2)
+textbox(s, 0.5, 5.3, 6.1, 1.9, [
+    ('Energy loss: 2D is 1.5× 1D, mostly in B3–D3 (−2092 vs −1072 keV), where the compressed beam is strongly tilted. '
+     'The transverse force changes the 2D energy loss by only 0.4%.', B),
+    ('Without F⊥ the slice energy spread is 15× the 1D one and the emittance growth doubles (0.95 µm).', B),
+], size=13)
+callout(s, 6.8, 5.3, 6.1, 1.5, [
+    ('With F⊥: 0.49 µm, within 11% of 1D (0.55 µm). The 2D energy kick contains the potential-energy (compression) '
+     'part that the 1D radiative wake lacks; the Coulomb (Talman) part of F⊥ cancels its effect on the emittance '
+     '(Li & Derbenev). The Coulomb term alone does it (earlier recipe 2dP: Coulomb term only 0.490 µm, full F⊥ 0.494 µm).', {}),
+], size=12.5, fill=PINK)
+
 # 11 -------------------------------------------------------------------------------- structure vs values
 s = content_slide('GPU and differentiable code',
                   'PyTorch, float64; numpy decides the structure, torch computes the values', 11)

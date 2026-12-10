@@ -5,6 +5,7 @@ progress_gpu.md 12, 19, 22 and DFCSR_2D_methods.md. Writes benchmark_results/sli
 import os
 
 import matplotlib
+import numpy as np
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
@@ -120,6 +121,43 @@ def eq_retarded_condition():
     plt.close(fig)
 
 
+def chicane_1d2d():
+    # talman_cancellation.md 7.1: runs 2dR, 2dR_noT, 1d_full (benchmark chicane, same tracking and schedule)
+    els = ['B1', 'D1', 'B2', 'D2', 'B3', 'D3', 'B4', 'Df']
+    e2 = [-0.9, -49, -108, -41, -624, -1468, -231, -150]
+    e2n = [-0.9, -49, -109, -42, -626, -1459, -242, -154]
+    e1 = [-3.0, -66, -8.5, -70, -139, -933, -366, -161]
+    ORANGE = '#E17000'
+    fig, ax = plt.subplots(1, 3, figsize=(15, 4.4), gridspec_kw={'width_ratios': [2.3, 1, 1]})
+    a = ax[0]
+    xs = np.arange(len(els))
+    wdt = 0.27
+    a.bar(xs - wdt, e2, wdt * 0.92, color=B, label='2D')
+    a.bar(xs, e2n, wdt * 0.92, color=ORANGE, label='2D, transverse force off')
+    a.bar(xs + wdt, e1, wdt * 0.92, color=A, label='1D')
+    a.set_xticks(xs)
+    a.set_xticklabels(els)
+    a.axhline(0, color='#999', lw=0.8)
+    a.set_ylabel('energy change per element [keV]')
+    a.legend(fontsize=11, loc='lower left')
+    a.set_title('Energy loss: 2D −2672, no-T −2682, 1D −1746 keV', fontsize=13)
+    a.grid(axis='y', color=GRID)
+    for a, vals, lab, tt in ((ax[1], [28.8, 157.8, 10.4], 'core slice σ_E change [keV]', 'Slice energy spread'),
+                             (ax[2], [0.490, 0.952, 0.549], 'emittance growth [µm] (η-corrected)', 'Emittance growth')):
+        bars = a.bar([0, 1, 2], vals, 0.65, color=[B, ORANGE, A])
+        for xb, v in zip([0, 1, 2], vals):
+            a.text(xb, v * 1.02, f'{v:g}', ha='center', va='bottom', fontsize=12)
+        a.set_xticks([0, 1, 2])
+        a.set_xticklabels(['2D', '2D no-T', '1D'])
+        a.set_ylabel(lab)
+        a.set_ylim(0, max(vals) * 1.18)
+        a.set_title(tt, fontsize=13)
+        a.grid(axis='y', color=GRID)
+    fig.tight_layout()
+    fig.savefig(os.path.join(OUT, 'talk_chicane_1d2d.png'), dpi=200)
+    plt.close(fig)
+
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     eq_retarded()
@@ -128,4 +166,5 @@ if __name__ == '__main__':
     eq_causal()
     eq_interp()
     eq_retarded_condition()
+    chicane_1d2d()
     print('written to', os.path.abspath(OUT))
