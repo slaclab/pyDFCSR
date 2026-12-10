@@ -103,6 +103,23 @@ def eq_interp():
     plt.close(fig)
 
 
+def eq_retarded_condition():
+    fig = plt.figure(figsize=(5.2, 2.6))
+    L = [(0.99, r'source on the beam axis at the retarded time:', 12),
+         (0.88, r'$x^\prime=\tau\,z^\prime+b,\quad z^\prime=s^\prime-ct_{\rm ret},\quad'
+                r'ct_{\rm ret}=ct-|\mathbf{q}-x^\prime\mathbf{n}(s^\prime)|$', 13),
+         (0.70, r'$\mathbf{q}=\mathbf{r}_0(s)-\mathbf{r}_0(s^\prime)+x\,\mathbf{n}(s)$', 13),
+         (0.53, r'$\Rightarrow\ \frac{x^\prime-b}{\tau}+T=|\mathbf{q}-x^\prime\mathbf{n}^\prime|>0,'
+                r'\quad T=ct-s^\prime$', 13),
+         (0.30, r'$x^\prime_\pm=\frac{\tau\left[T_b+n_q\tau\pm\sqrt{(\tau^2-1)(T_b^2-q^2)+(n_q\tau+T_b)^2}\right]}'
+                r'{\tau^2-1}$', 13),
+         (0.08, r'$T_b=T-b/\tau,\ n_q=\mathbf{n}^\prime\cdot\mathbf{q}$;  $\tau, b$ at $t_{\rm ret}(x^\prime)$: fixed point', 12)]
+    for y, t, sz in L:
+        fig.text(0.01, y, t, fontsize=sz, va='top', color=INK)
+    fig.savefig(os.path.join(OUT, 'talk_eq_retcond.png'), dpi=220, transparent=True, bbox_inches='tight', pad_inches=0.05)
+    plt.close(fig)
+
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     eq_retarded()
@@ -110,4 +127,5 @@ if __name__ == '__main__':
     theta_scan()
     eq_causal()
     eq_interp()
+    eq_retarded_condition()
     print('written to', os.path.abspath(OUT))

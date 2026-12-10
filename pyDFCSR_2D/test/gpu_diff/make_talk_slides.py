@@ -224,13 +224,13 @@ code = [
 ]
 callout(s, 0.5, 1.75, 7.2, 5.1, [], fill=GREY)
 textbox(s, 0.7, 1.9, 6.9, 4.9, [(c, dict(size=14, font=MONO, after=4)) for c in code], size=14)
-textbox(s, 8.0, 1.75, 4.9, 5.3, [
-    ('The structure (nodes, bands) is decided before any integrand value is known, except for the refinement.', B),
-    ('Grading in u = s − s′ follows the 1/u decay of the sources; uniform far cells where a tilted beam breaks it.', B),
+callout(s, 7.85, 1.7, 5.15, 3.15, [], fill=PINK)
+picture(s, 'talk_eq_retcond.png', 7.95, 1.78, w=4.95)
+textbox(s, 7.9, 4.95, 5.1, 2.3, [
     ('Validated against brute-force integrals of the same formula: 40 001-node columns, 64× s′ and 8× x′ refinement.', B),
-    ('Cost per field point: ~6·10⁴ evaluations + 1.8·10⁴ in the patch (slide 6); 60–130 ms on one CPU core on BC20 states (numba).', B),
+    ('Cost per field point: ~6·10⁴ evaluations + 1.8·10⁴ in the patch (slide 6); 60–130 ms on one CPU core (BC20).', B),
     ('Integration by parts along each column removes the cancellation (C → 1–3): a robustness option and a check.', B),
-], size=15)
+], size=13)
 
 # 8 -------------------------------------------------------------------------------- causal edge
 s = content_slide('The causal edge', 'where the retarded source leaves the bunch', 8)
