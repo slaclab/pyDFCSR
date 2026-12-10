@@ -1,14 +1,49 @@
-# How the CSR integration region is determined
+# How the CSR integration region is determined (historical analysis, 2026-11-02 to 11-05)
 
-Reference for the 2D CSR wake integral in `pyDFCSR_2D/CSR.py`, and how the beam tilt `τ` enters it.
-
-- **Code version:** branch `csr1d_mode`, commit `98175a2` (2026-11-02). The integration code is unchanged
-  since `integrand_cancellation` @ `136a48a`.
-- **Line numbers:** they refer to that commit. Update this file when the integration code changes.
+> **Status (2026-12-10): historical record, not the current reference.** This document was written
+> against branch `csr1d_mode`, commit `98175a2` (2026-11-02), with analysis notes up to 2026-11-05. It is
+> kept because the methods document, `progress.md` and `progress_cancellation.md` cite its sections
+> (the d-vs-τ table of §2, the tangent-band diagnosis of §5a, the known limits of §8).
+> **The current description of the integration is `DFCSR_2D_methods.md` §5; the current options and
+> defaults are in `pyDFCSR_2D/params.py` and methods §11.**
+>
+> Superseded since it was written:
+> - **Code locations.** The functions are no longer in `CSR.py`, and the `CSR.py:NNNN` line numbers
+>   are stale. The region layout is in `layout.py` (`_layout_bounds`, `_far_region_nodes`,
+>   `_causal_edge`, `_near_region_nodes`, `_near_patch_radii`, `_exit_transient`, the extra regions),
+>   the bands in `bands.py` (`_eq424`, `_retarded_xi_bands`, `_disjoint_bands`), and the integration in
+>   `wake.py` (`get_CSR_wake`, `_integrate_xi_region`, `_adapt_x_error`, `_integrate_near_patch`,
+>   `_radial_taper`).
+> - **§0, the legacy path.** It was removed in the 2026-11-27 cleanup (`xi_bands` is now a removed
+>   option, `params.REMOVED_INTEGRATION`), along with the CIC and `bspline_fft` deposits.
+>   `poly_degree` must be 1; the single-band locator `_retarded_xi_band` is gone.
+> - **§1, the structure.** Besides the far region, the near region and the patch, the integral has the
+>   extra regions: the previous bend's exit (`prev_bend_reach`, on), the straight before the current
+>   bend (`reach_straight`, inside bends), and the sources before the last bend seen from the drift
+>   after it (`drift_causal_reach`, on). The latter closes §8's open item (ii).
+> - **§2, the bounds.** s′ is clamped at −`prehistory` (synthetic straight history, default 0), not at 0,
+>   and the orbit is continued straight before the lattice start. In a bend the near length has the seam
+>   floor `far_cell/(near_grade·seam_ratio)`. In a drift the regular layout has the n_fl = 1 reach.
+> - **§5, the bands.** The half-width also has the degenerate-branch factor
+>   (`xi_band_margin_degenerate`, 3) and, outside the near region, the 1/max(|J|, `band_jacobian_min` =
+>   0.2) widening. The centre carries the curvature shift of the ridge.
+> - **The x′ nodes.** Beyond the uniform `xbins` nodes there is an optional error-based refinement
+>   (`_adapt_x_error`, `x_adapt_tol`, `x_adapt_rounds`). It acts only with `near_adapt` and `near_adapt_x`
+>   set, both off by default; it then covers every region through `far_adapt_x`. The near-region s′ nodes
+>   can be adaptive (`near_adapt`, off by default), and `ibp` integrates the longitudinal main term by
+>   parts.
+> - **§7, the defaults.** These are now wrong in several places: `n_formation_length` is 1 (not 4),
+>   `near_cell` 0.25 σξ (not 0.5), `xbins` 200, `drift_cutoff` 0, and `tangent_bands`, `prev_bend_reach`,
+>   `band_jacobian_min` (0.2) and `particle_deposition.curvature` are on. `xi_bands` is removed. Use
+>   `params.py`.
+> - **§8.** The open items marked "to do" are resolved by the options above. The statement that
+>   `drift_cutoff = 1.0` is the safe default is obsolete: the default is 0.
+>
+> The text below is unchanged from 2026-11-05.
 
 ---
 
-## 0. Which code path runs
+## 0. Which code path runs (obsolete: the legacy path was removed on 2026-11-27)
 
 `get_CSR_wake(s, x)` (CSR.py:1522) computes the wake at one observation point `(x, s)`. It has two
 paths:
@@ -334,7 +369,7 @@ that date were computed with it off; set `tangent_bands: false` to reproduce the
 
 ---
 
-## 7. Defaults (`Integration_params`, params.py:15; values in `configure_params`, params.py:20)
+## 7. Defaults as of 2026-11-02 (obsolete: see `params.py`)
 
 | Parameter | Default | Used in |
 |---|---|---|

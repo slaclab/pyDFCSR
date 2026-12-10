@@ -1,6 +1,6 @@
 # pyDFCSR 2D: how the code works
 
-*Methods document for the 2D density-function CSR code in `pyDFCSR_2D/`, written against the code on branch `near_adapt` (commit ea4f41f, 2026-11-23; integration sections updated to 803f0a4, 2026-11-26; module names and removed options to the 2026-11-27 cleanup) and the development logs `progress.md`, `progress_facet_bc20.md`, `progress_cancellation.md`, `progress_comoving_interp.md` and `integration_region.md`. Every default quoted below was read from `params.py` or `deposit_smooth.py`; every benchmark number carries the section of the log it comes from. Where something could not be verified it is marked as such.*
+*Methods document for the 2D density-function CSR code in `pyDFCSR_2D/`, written against the code on branch `near_adapt` (commit ea4f41f, 2026-11-23; integration sections updated to 803f0a4, 2026-11-26; module names and removed options to the 2026-11-27 cleanup), reviewed against `main`/`gpu_diff` at 6f64b99 (2026-12-10: corrections throughout, the torch backend in §12), and the development logs `progress.md`, `progress_facet_bc20.md`, `progress_cancellation.md`, `progress_comoving_interp.md`, `progress_gpu.md` and `integration_region.md` (the latter a historical analysis of 2026-11-02 to 11-05). Every default quoted below was read from `params.py` or `deposit_smooth.py`; every benchmark number carries the section of the log it comes from. Where something could not be verified it is marked as such.*
 
 **Where the code is.** `CSR.py` (class `CSR2D`: input, run loop, wake mesh, MPI, output, diagnostics) combines four mixins: `wake.py` (`get_CSR_wake`, the x′ integration and refinement, the polar patch, the integrand), `layout.py` (where the s′ columns go, §5.2), `bands.py` (where the retarded beam is in x′, §5.3, and the lattice/frame lookups) and `ibp.py` (§5.7). Deposition and history are `deposit_smooth.py` (§3), the history interpolation `interp3D.py` (§4), the integrand kernel `integrand_kernel.py`. Comment history and measurements moved out of the code are in `docs/code_notes.md` and `docs/parameter_notes.md`.
 
@@ -17,6 +17,7 @@
 9. Benchmarks and run times
 10. Known limitations and open items
 11. Parameter reference
+12. The torch backend: GPU evaluation and differentiable runs
 
 ---
 
@@ -46,7 +47,7 @@ W1 integrand = (1 + κ x') [ (β − (β·β')β') · ∇'ρ' ] / |r − r'|
 W2 integrand = −(1 + κ x') (β·β') ρ' (∂v_x/∂x') / |r − r'|
 ```
 
-The factor (1 + κx′) is the area element of the curvilinear coordinates. W₃, the term in ∂β′/∂t, is dropped (`vs_t = 0`): in a drift the velocities are constant and in a bend the velocity change over the retarded interval is of order the bend angle, which the thesis argues is negligible for relativistic beams. The sum has a removable 1/|r − r′| singularity at the observer, which is what makes the 2D integral finite and what the polar patch of §5.5 handles. The result is scaled to MeV/m by `CSR_scaling = 8.98755e3 × Q[C]` for a density normalised to unit integral over (x, z) in m² (`CSR.py`, `self.CSR_scaling`).
+The factor (1 + κx′) is the area element of the curvilinear coordinates. W₃, the term in ∂β′/∂t, is not computed (the kernel has only the W₁ and W₂ numerators): in a drift the velocities are constant and in a bend the velocity change over the retarded interval is of order the bend angle, which the thesis argues is negligible for relativistic beams. The sum has a removable 1/|r − r′| singularity at the observer, which is what makes the 2D integral finite and what the polar patch of §5.5 handles. The result is scaled to MeV/m by `CSR_scaling = 8.98755e3 × Q[C]` for a density normalised to unit integral over (x, z) in m² (`CSR.py`, `self.CSR_scaling`).
 
 ### 1.4 The transverse force
 
@@ -163,7 +164,7 @@ Snapshots are kept in a preallocated ring (5 fields × capacity × xbins × zbin
 
 ### 3.6 Interpolation at the retarded point
 
-`interpolate3D_comoving_fields` (numba) returns all five fields the integrand needs at an array of lab points (x′, z′, t_ret) in one pass. For each point it finds the two snapshots k, k+1 bracketing t_ret (`lookup_hybrid`: an O(1) division for uniform snapshot times, a bucket table otherwise, measured at +1.8% of the mesh time), blends the *frame* between them, maps (x′, z′) into (u, w) of the blended frame, and reads the fixed grid trilinearly (in u, w and t). Derivatives are transformed back to lab x and z with the blended p′ (chain rule). The frame blend is `frame_blend = 'orient'`: orientation τ = cov/var_z from linearly blended second moments, widths log-linear. The alternatives are kept for reference: blending τ itself (`coeff`) is wrong across a longitudinal waist, where the orientation passes through 90° and a linear path in τ passes through 0°; blending the full covariance (`moment`) gets the orientation right but fattens the mid-interval σ_ξ by a(1−a)(Δτ)² var_z, 8–10× at high tilt (`configure_params` comments; progress_comoving_interp.md §6n–q). Blending the frame rather than the field is what removed the "ghosting" of a tilted ribbon between two snapshots (progress.md Step 20–21, progress_comoving_interp.md Step 5).
+`interpolate3D_comoving_fields` (numba) returns all five fields the integrand needs at an array of lab points (x′, z′, t_ret) in one pass. For each point it finds the two snapshots k, k+1 bracketing t_ret (`lookup_hybrid`: an O(1) division for uniform snapshot times, a bucket table otherwise, measured at +1.8% of the mesh time), blends the *frame* between them, maps (x′, z′) into (u, w) of the blended frame, and reads the fixed grid with the cubic B-spline of the deposit (4 × 4 taps in u and w) on each of the two bracketing snapshots, linear in t. Derivatives are transformed back to lab x and z with the blended p′ (chain rule). The frame blend is `frame_blend = 'orient'`: orientation τ = cov/var_z from linearly blended second moments, widths log-linear. The alternatives are kept for reference: blending τ itself (`coeff`) is wrong across a longitudinal waist, where the orientation passes through 90° and a linear path in τ passes through 0°; blending the full covariance (`moment`) gets the orientation right but fattens the mid-interval σ_ξ by a(1−a)(Δτ)² var_z, 8–10× at high tilt (`configure_params` comments; progress_comoving_interp.md §6n–q). Blending the frame rather than the field is what removed the "ghosting" of a tilted ribbon between two snapshots (progress.md Step 20–21, progress_comoving_interp.md Step 5).
 
 ---
 
@@ -204,7 +205,7 @@ get_CSR_wake(s, x):
         for band in bands:
             xp[:, j] = lo_j + frac * (hi_j - lo_j)                     # xbins uniform x' nodes per column
             gz, gx = integrand(s, x, t, xp, sp, taper)                 # fields at (x', z' = s' - t_ret, t_ret)
-            if near_adapt_x (near) / far_adapt_x (every other region):
+            if near_adapt and near_adapt_x (near) / ... and far_adapt_x (every other region):
                 halve the x' cells of the columns whose trapezoid error estimate
                                  is largest, until the rest is below x_adapt_tol of the region (5.4)
             W += trapz_s'( column integrals of gz ), F likewise
@@ -224,12 +225,12 @@ d  = min(d, n_formation_length L_f)
 reach = n_formation_length L_f
 s4 = s + 3 sigma_z;   s3 = max(-prehistory, s - d);   s1 = max(-prehistory, s3 - reach)   # prehistory = 0 by default
 in the drift after a bend (drift_reach): s1 = min(s1, start of that bend)
-    with drift_causal_reach (default): s1 = min(max(0, s3 - L_f), start of that bend)   # the n_fl = 1 reach, whatever n_fl is
+    with drift_causal_reach (default): s1 = min(max(-prehistory, s3 - L_f), start of that bend)   # the n_fl = 1 reach, whatever n_fl is
 ```
 
 The near region (s3, s4) is where the second ("chirp") branch of the integrand, which leaves the beam after d = 10σ_x/|tan 2α|, still lies inside the beam, and where the 1/|r−r′| pole sits; the far region (s1, s3) is the rest of the causal reach. `near_floor` keeps the near region from collapsing at |τ| → 1, and the saturation at |sin 2α| < 0.05 keeps d finite where the two branches merge (|τ| ≪ 1 and ≫ 1). `integration_region.md` §2 tabulates d against τ. The `seam_ratio` floor (2026-11-24) makes the s′ cell continuous across the far/near seam: the near region's graded cell is `near_grade`·u, the far region's is flat, and without the floor an observer on the near-x side of a tilted beam (x − x̄ < 0, |cos 2α/sin 2α| ≈ 5 at τ ≈ 10) had d = 3 mm, so 0.15 mm cells handed over to 5 mm cells while the column integral still varied on the 1–10 mm scale of the observer's transverse distance from the charge. On Indranil's loss beam at B2RE the far-column count then moved W by 18% at the outer rows and 10% in the horn row's core; with the floor, 400 and 800 far columns agree to 0.5% of max|W| (progress_facet_bc20.md §11k). The reach itself is converged at `n_formation_length` = 1: doubling and tripling it at constant far cell moves the mean wake by 0.01–0.03%; at fixed `far_zbins` it coarsens the far cell and that, not the reach, is what changes the result (−1.35% at 10 mm cells).
 
-Far-region nodes (`_far_region_nodes`): in a bend, 2 × `far_zbins` = 400 uniform nodes (grading assumes a 1/u decay that a tilted beam in a bend does not have: at shear 20, 10–99% of the far integral sat at the far end). After a bend exit the source is the arc still inside the dipole, a strip far upstream and everything below it identically zero, so the layout is: a 64-point causal-edge scan for the lowest s′ whose band has nonzero width (`_causal_edge`), a uniform fine window of `far_cell` (10) σ_z cells over `far_window` (1) L_f above it (3 to `far_fine_max` = 500 nodes), then log grading toward s3 with ratio 1 + `near_grade`. `prev_bend_reach` adds, inside a bend, the previous bend's exit tail with the same layout (1D: −0.05 MeV/m at the chicane's B4 entrance). `reach_straight` (2026-11-24) adds, for observers inside a bend (not in the drift after it, where it diverges logarithmically), the straight section before that bend's entrance down to reach_straight·Rφ before it, as a separate region graded in u = s − s′ (`_straight_region_nodes`), while its retardation is within reach_slip_max σ_z (5), never below the previous bend's exit (which `prev_bend_reach` covers, so it acts on the first bend and the drift after it): its sources contribute at nearly one retarded z with a 1/u tail that the flat reach truncated (−40% of ⟨W⟩ at the chicane's B1 exit; `talman_cancellation.md` §7.5).
+Far-region nodes (`_far_region_nodes`): in a bend, 2 × `far_zbins` = 400 uniform nodes (grading assumes a 1/u decay that a tilted beam in a bend does not have: at shear 20, 10–99% of the far integral sat at the far end). After a bend exit the source is the arc still inside the dipole, a strip far upstream and everything below it identically zero, so the layout is: a 64-point causal-edge scan for the lowest s′ whose band has nonzero width (`_causal_edge`), a uniform fine window of `far_cell` (10) σ_z cells over `far_window` (1) L_f above it (3 to `far_fine_max` = 500 nodes), then log grading toward s3 with ratio 1 + `near_grade`. `prev_bend_reach` adds, inside a bend, the previous bend's exit tail as its own region, log-graded in u = s − s′ at ratio 1 + `prev_bend_grade` (0.02): about 113 nodes for ≤ 0.4% at the chicane's B4 entrance, where the exit-transient layout it replaced used 544 (`_prev_region_nodes`; 1D: −0.05 MeV/m there). `reach_straight` (2026-11-24) adds, for observers inside a bend (not in the drift after it, where it diverges logarithmically), the straight section before that bend's entrance down to reach_straight·Rφ before it, as a separate region graded in u = s − s′ (`_straight_region_nodes`), while its retardation is within reach_slip_max σ_z (5), never below the previous bend's exit (which `prev_bend_reach` covers, so in practice it acts only inside the first bend): its sources contribute at nearly one retarded z with a 1/u tail that the flat reach truncated (−40% of ⟨W⟩ at the chicane's B1 exit; `talman_cancellation.md` §7.5).
 
 **The drift after a bend (`drift_causal_reach`, 2026-11-26).** `drift_reach` alone ended the drift's reach at the last bend's entrance and let the history before it be discarded, so in the drift after a bend pair the earlier bend was never a source: 1.5 m past B3RE on Indranil's L1-17.6284 beam, B3LE and the 0.8 m between the two changed ⟨W⟩ from +0.066 to −0.188 MeV/m and were dropped at n_fl = 1. Raising n_fl covered them by accident, and at the same time broke the layout: with a 12 m reach the exit-transient causal scan found the previous bend alive, its fine window landed in the straight before the last bend, and the last bend's arc fell on 7–12 cm graded cells (1.4 m past B1RE: −0.867 MeV/m against −0.525). Now the regular drift layout always has the n_fl = 1 reach, and everything below it gets its own region from the causal edge — the lowest s′ whose retarded band still meets the bunch (`_causal_edge`, 128 samples) — graded in u at 1 + `drift_causal_grade` (0.005, ~100 columns), bounded by s′ = 0 (never the synthetic pre-history, whose straight-line term diverges seen from a drift, `talman_cancellation.md` §7.7) and by the retained history; the retention keeps the previous bend from n_fl·L_f before its entrance. Five drift states of that beam match a uniform n_fl = 6 brute force to 0.1–3% (the 3% just past B1RE is the `far_fine_max` cap of the exit-transient window, not the reach). With this, `n_formation_length` acts only inside bends.
 
@@ -285,7 +286,7 @@ The first round gives every column its 2n-node value; later rounds work only whe
 | 100 + error, tol 1e-3 | 0.06 / 0.05 / 1.8% | 53 s | 0.06 / 0.21% | 14 s |
 | 1600 uniform | — | 191 s | — | 66 s |
 
-Halving the base count to 50 loses accuracy (the first error estimate becomes unreliable on horn columns), and tol 3e-4 changes nothing measurable, so the defaults are 100 nodes and 1e-3. The full-run result is in §9.4.
+Halving the base count to 50 loses accuracy (the first error estimate becomes unreliable on horn columns), and tol 3e-4 changes nothing measurable, so the recommended setting (the BC20 recipe) is 100 nodes and tol 1e-3; the code default stays `xbins` 200 (§5.7), and the refinement is off unless `near_adapt` and `near_adapt_x` are both set. The full-run result is in §9.4.
 
 ### 5.5 The polar near patch
 
@@ -306,6 +307,8 @@ The W₁ integrand's leading term is G·∂ρ/∂x′ with G nearly constant acr
 `ibp: true` integrates the main term by parts along each column, which removes the cancellation (C → 1–3), is immune to a ρ/∂ρ inconsistency and gives the same beam as the shipped form to 1e-5 on the dipole and 2.4e-4 on the chicane (progress_cancellation.md §7). **It is a robustness option, not a speed or convergence one.** Measured on the BC20 loss beam against an 8× x′ reference (progress_facet_bc20.md §11i): with the x′ refinement running alongside it (since 3cd9528; before that `ibp` switched the refinement off and the horns aliased), by parts reproduces the shipped result exactly wherever the shipped result is converged, is better only where the shipped form is already poor (25 x′ nodes: 41% against 237% of the horn's W), and costs 40% more per wake point for its geometry evaluations. The x′ node count is set by resolving the horns, not by the cancellation, so by parts cannot lower it. Where it earns its cost: a deposition whose derivatives are not the exact derivatives of its values (sub-bin smoothing, a future density estimator), and as a check. `ibp_check: 3` compares both forms at three mesh points per kick, at about one wake point of cost, and warns above `ibp_check_tol` = 1e-3; it is part of the BC20 reference recipe since 2026-11-24 and recommended for any new kind of beam or deposition setting. `ibp` itself stays off by default. **With the error-based x′ refinement (since 2026-11-26)** every live column of a refined region is refined, and a refined column keeps the shipped form, so `ibp: true` has no effect in those regions (a once-only note says so) and the check compared a total with itself (d = 0, a silent pass). Since de383f0 the check switches the refinement off and compares both forms on `ibp_check_xbins` (400) uniform nodes; the run's wakes are unchanged by it (`test_ibp_check_compares_on_uniform_nodes`). Check logs written between 2026-11-26 and de383f0 with `near_adapt_x` on carry no information.
 
 The cheap gain on this front is the uniform x′ count: 100 nodes instead of 200 cost 1.35% instead of 0.97% of the horn's W at the worst mesh cell (0.19% rms) and save 15% of the wake time on the loss beam (§11i). The default stays 200 because the dipole and chicane validations were done there.
+
+**Small transverse smoothing (2026-12-01, progress_gpu.md §20).** The shipped form becomes unstable when the transverse deposit smoothing is small: at 0.05 σ_ξ (600 u bins with 3-bin smoothing) the dipole's ⟨W⟩ came out 4.4× the steady state at σ_x = 1 µm and −2.7× at 10 µm. Five times the particles reduced the excess only 1.4×, so it is not plain shot noise. `ibp` stayed at the base value under the same changes. At the defaults (150 u bins, 3-bin smoothing = 0.2 σ_ξ) the two forms agree to 0.2%. This is a case where `ibp` earns its cost.
 
 ---
 
@@ -334,7 +337,7 @@ Tracking costs ~1 ms per step, a snapshot ~0.08–0.9 s (20k vs 1M particles) pl
 n(s) = r/(tol R) + (|r''| / (24 tol R))^(1/3) + 1/kick_h_max,        R = int r ds
 ```
 
-the first term capping each kick's share of the total CSR at `kick_tol`, the second bounding the midpoint rule's local error, the third capping the spacing where there is no CSR (`kicks_from_profile`). Dipole edges are always kicks. Two terms cover what the 1D profile cannot see: `kick_kappa_refine` k adds a kick per k steps wherever the auto profile refines the steps (h_eff below 0.75 of its median: a waist, a bend edge), and `kick_h_exit` caps the spacing at that value for R·φ past each bend exit, the exit wake's decay length. `kick_prepass_particles` (20 000) runs the pre-pass on a subsample (1M particles: ~6 min; 20k: ~13–30 s). The BC20 reference uses tol 0.005, h_max 0.5 m, kappa_refine 4, h_exit 0.1 m: 269 kicks, reproducing a 297-kick hand-made dense schedule to within 0.1 MeV total and 1% in emittance (§9m–n).
+the first term capping each kick's share of the total CSR at `kick_tol`, the second bounding the midpoint rule's local error, the third capping the spacing where there is no CSR (`kicks_from_profile`). Dipole edges are always kicks. Two terms cover what the 1D profile cannot see: `kick_kappa_refine` k adds a kick per k steps wherever the auto profile refines the steps (h_eff below 0.75 of its median: a waist, a bend edge), and `kick_h_exit` caps the spacing at that value for R·φ past each bend exit, the exit wake's decay length. `kick_prepass_particles` (default None, 20 000 in the BC20 recipe) runs the pre-pass on a subsample (1M particles: ~6 min; 20k: ~13–30 s). The BC20 reference uses tol 0.005, h_max 0.5 m, kappa_refine 4, h_exit 0.1 m: 269 kicks, reproducing a 297-kick hand-made dense schedule to within 0.1 MeV total and 1% in emittance (§9m–n).
 
 ---
 
@@ -350,7 +353,7 @@ The same kernel serves two diagnostics: the dropped-charge fraction of §3.3 (th
 
 The only parallel section is the wake mesh. `calculate_2D_CSR_parallel` assigns the xbins × zbins mesh points to the MPI ranks **interleaved** (rank r takes points r, r + size, r + 2·size, …), each rank evaluates `get_CSR_wake` on its points into a zero-padded full-length array, and two `Allreduce` sums assemble W and F on every rank. Every point is computed once by one rank with the same arithmetic as the serial loop, so the parallel result is bit-identical to the serial one (checked with `array_equal` at 3 and 4 ranks on the golden configuration). Until 2026-11-23 the split was into contiguous blocks gathered with `Allgatherv`; a point's cost varies 15× across the mesh (24–340 ms on the BC20 loss beam at B2RE: the adaptive node placement and the x′ refinement work where the horns are, and the core rows cost 1.7× the edge rows), and a contiguous block is one or two whole rows, so the slowest rank held 1.16× the mean load at 3 ranks and 1.27–1.30× at 6–12 ranks; interleaving brings this to 1.01–1.02× (measured on the pickled 37.74 m state, §9.5).
 
-Everything else — tracking, deposition, the history, the mesh, the kick application, the statistics — is replicated identically on every rank; only rank 0 writes files and runs the per-kick diagnostics, and the 1D pre-pass runs on rank 0 and is broadcast. The MPICH environment `pydfcsr-mpi` must be used; the Open MPI of `environment.yml` hangs in `MPI_Init` on this machine (CLAUDE.md).
+Everything else — tracking, deposition, the history, the mesh, the kick application, the statistics — is replicated identically on every rank (`step_control.particle_split` and `deposit_split`, both off, give each rank a slice of the tracking and the deposit histograms, bit-identical and to 1e-16; on the Mac's conda MPICH they gained nothing, because the 48 MB Allgatherv of 1M particles costs more than it saves and the deposit's time is in the full-beam fits, progress_facet_bc20.md §11h); only rank 0 writes files and runs the per-kick diagnostics, and the 1D pre-pass runs on rank 0 and is broadcast. The MPICH environment `pydfcsr-mpi` must be used; the Open MPI of `environment.yml` hangs in `MPI_Init` on this machine (CLAUDE.md).
 
 Scaling measured on BC20 (progress_facet_bc20.md §9d; 12-core Apple Silicon, 6 performance cores sharing one L2), with the old block split:
 
@@ -360,7 +363,7 @@ Scaling measured on BC20 (progress_facet_bc20.md §9d; 12-core Apple Silicon, 6 
 | 3 | 29.2 | 34 s |
 | 6 | 51.7 | 36 s |
 
-Each process slows as more run, consistent with memory bandwidth (every rank reads its own copy of the history, and the integrand used to allocate some 30 temporaries of 80k doubles per call; the fused kernel of §9.5 removes the latter). Two 3-rank jobs side by side give the same total throughput as one 6-rank job. The remaining limits of the scheme are: (i) the replicated deposition and tracking of 1M particles (0.58 s per snapshot, 14 of the 238 min of the loss run, 6%) are not parallelised; (ii) the per-kick fixed cost (diagnostics, mesh and v_x fit on 1M particles) is serial; (iii) the history is replicated in memory on every rank (2 GB for 1779 snapshots at 100 × 300), which an MPI shared-memory window could remove on one node.
+Each process slows as more run, consistent with memory bandwidth (every rank reads its own copy of the history, and the integrand used to allocate some 30 temporaries of 80k doubles per call; the fused kernel of §9.5 removes the latter). Two 3-rank jobs side by side give the same total throughput as one 6-rank job. The remaining limits of the scheme are: (i) the replicated deposition and tracking of 1M particles (0.58 s per snapshot, 14 of the 238 min of the loss run, 6%); the particle split above does not pay without a shared-memory transport; (ii) the per-kick fixed cost (diagnostics, mesh and v_x fit on 1M particles) is serial; (iii) the history is replicated in memory on every rank (2 GB for 1779 snapshots at 100 × 300), which an MPI shared-memory window could remove on one node. The torch backend runs under the same split (§12).
 
 ---
 
@@ -446,7 +449,7 @@ Two 1M-particle beams on a BC20 variant with a 2 m exit drift (`example/BC20_Ind
 | 1D | −0.396, 44.98 / 15.93 | −27.33, 77.9 / 63.6 |
 | CSR off ε_nx | 44.30 / 15.94 | 25.4 / 23.2 |
 
-The gain run is converged in the kick schedule: 497 kicks (304 min) move no section by more than 0.009 MeV and the projected wakes agree to 2% rms (§11a). The loss beam is converged in deposition resolution (300, 600 and 1200 z bins give the first-bend wake to 2%, §11c) and, after `far_adapt_x`, in the far-region x′ sampling (§11f); its rerun with that option was in progress when this was written.
+The gain run is converged in the kick schedule: 497 kicks (304 min) move no section by more than 0.009 MeV and the projected wakes agree to 2% rms (§11a). The loss beam is converged in deposition resolution (300, 600 and 1200 z bins give the first-bend wake to 2%, §11c) and, after `far_adapt_x`, in the far-region x′ sampling (§11f); its rerun with that option and the later boundary fixes is `loss_v2` below.
 
 **Per-point cost by stage**, measured on pickled kick states with the same options (near_adapt, near_adapt_x, far_adapt_x), serial, 2026-11-23:
 
@@ -462,7 +465,7 @@ The gain run is converged in the kick schedule: 497 kicks (304 min) move no sect
 | mesh points per kick | 480 | 960 | 960 |
 | kicks in the run | 269 | 319 | 319 |
 
-The loss beam costs 2.2× per point because its 100-fold horn edges flag most near columns and many far columns for refinement at the 4× node cap (six times the near evaluations, three times the far), 2× per kick for the 80-node mesh, and 1.2× for the kicks: about 5× per run, which is the 238 min against 147. The refinement is what removed the aliased cells of §11f; the levers for a cheaper run are `near_adapt_eps` (0.02 → 0.05 flags fewer columns) and `near_adapt_x_max` (4 → 2), to be checked against an 8× x′ reference on a pickled state before use.
+*(Measured with the density-jump x′ refinement, removed 2026-11-27; the current refinement is error-based, §5.4.)* The loss beam costs 2.2× per point because its 100-fold horn edges flag most near columns and many far columns for refinement at the 4× node cap (six times the near evaluations, three times the far), 2× per kick for the 80-node mesh, and 1.2× for the kicks: about 5× per run, which is the 238 min against 147. The refinement is what removed the aliased cells of §11f; the levers for a cheaper run were `near_adapt_eps` and `near_adapt_x_max`; with the current error-based refinement they are `x_adapt_tol`, `x_adapt_rounds` (at most 2^rounds × the base nodes) and `near_adapt_eps`, to be checked against an 8× x′ reference on a pickled state before use.
 
 ---
 
@@ -499,14 +502,14 @@ cProfile on the pickled BC20 loss state at 37.74 m (B2RE, |τ| = 4.8, 12 × 80 m
 | integrand evaluation (`get_CSR_integrand`) | 66% | 10 calls and 324k (x′, s′) points per wake point: far 80k + near 40k uniform, the rest refinement |
 | — of which numba field interpolation | 34% | `_comoving_fields`, 17 ms per 80k points |
 | — of which numpy arithmetic and python | 32% | ~40 whole-array operations, ~30 temporaries of 80k doubles per call; the per-element curvature mask loop 3.8 ms per call |
-| x′ refinement bookkeeping (`_adapt_x_columns`) | 6% own | its refined integrand calls are inside the 66% |
+| x′ refinement bookkeeping (`_adapt_x_columns`, the density-jump refinement removed on 2026-11-27; now `_adapt_x_error`) | 6% own | its refined integrand calls are inside the 66% |
 | band location (`_retarded_xi_bands`, `_eq424`, frame lookups) | 13% | 12 fixed-point iterations × 2 branches; 6 iterations give bit-identical nodes |
 | near-node scan (`_near_adapt_nodes`) | 7% | |
 | polar patch | 4% | |
 
 Changes made, each bit-identical to the previous code (W and F `array_equal` on 60 points of that state; 176 tests including the golden fixtures): the integrand arithmetic fused into one numba pass per point (`integrand_kernel.py`; the numpy path is now only the reference of `test_integrand_kernel.py`), the curvature lookup as one `searchsorted` (3.8 → 0.5 ms per call), and the x′ refinement reading the retarded density from the plain field pass instead of the integration-by-parts pass (22.3 → 17.4 ms per 80k points). Per wake point: 110 → 80 ms (−27%); the interleaved MPI split (§8) adds ~14% at 3 ranks and ~25% at 6–12. What did not pay: per-column node counts in the refinement (the common count over-refines by only 15%), and fewer band iterations (no measurable time). The floor is now the field interpolation itself (one trilinear-in-time, B-spline-in-space lookup of five fields per (x′, s′) point) at about 45% of a wake point.
 
-Why the loss beam costs 5× Sergei's per kick (per point 131 vs 60 ms with the same options on the B1RE states; 960 vs 480 mesh points; 319 vs 269 kicks): the x′ refinement flags most columns on a two-horn beam with 100× density edges and runs them to the 4× node cap (near region 198k vs 33k refined evaluations, far 110k vs 40k), the charge mesh needs 80 z nodes for 1 µm horns, and the horns radiate from the first bend on so the pre-pass places more kicks. The knobs, to be checked against an 8× reference on a pickled state before use, are `near_adapt_eps` (0.02 → 0.05 flags fewer columns) and `near_adapt_x_max` (4 → 2).
+Why the loss beam costs 5× Sergei's per kick (per point 131 vs 60 ms with the same options on the B1RE states; 960 vs 480 mesh points; 319 vs 269 kicks): the x′ refinement flags most columns on a two-horn beam with 100× density edges and runs them to the 4× node cap (near region 198k vs 33k refined evaluations, far 110k vs 40k), the charge mesh needs 80 z nodes for 1 µm horns, and the horns radiate from the first bend on so the pre-pass places more kicks. (This profile predates the error-based refinement; its knobs are now `x_adapt_tol`, `x_adapt_rounds` and `near_adapt_eps`.)
 
 ## 10. Known limitations and open items
 
@@ -520,7 +523,7 @@ Why the loss beam costs 5× Sergei's per kick (per point 131 vs 60 ms with the s
 * **A straight history seen from a drift diverges.** For an observer in the drift after a bend, a frozen straight history before that bend contributes ~φ²λ′/u per column, so its sum grows as the logarithm of the reach (`talman_cancellation.md` §7.7); the γ → ∞ formulation drops the 1/γ² terms that would cut it off. The code therefore never integrates the synthetic pre-history from a drift, and the 2D wake just after a lattice's first bend depends on how much straight history is assumed. The 1D drift formula has no such term.
 * **The straight before the previous bend, inside the next bend.** `prev_bend_reach` starts at the previous bend's entrance; the straight before it is not integrated for observers inside the following bend. On Indranil's L1-17.6284 beam this is the remaining FL 1 / FL 6 difference: −0.17 MeV inside B3RE (the straight before B3LE), 0.7% of the total.
 * **The exit-transient fine window just past a bend exit** is capped at `far_fine_max` (500) nodes; 0.56 m past B1RE of the same beam that leaves 3% in ⟨W⟩ (4000 nodes: 0.1%, at 4× the cost there).
-* **The gain beam's first bend.** Inside Indranil's gain-beam B1LE the 2D peak wake is 1.5× the 1D one although the beam is thin; in the chicane's B1 the two match to 1%. Unexplained (progress_facet_bc20.md §11p).
+* **The gain beam's first bend.** Inside Indranil's gain-beam B1LE the 2D peak wake is 1.5× the 1D one although the beam is thin; in the chicane's B1 the two match to 1%. Not resolved (progress_facet_bc20.md §11p). A candidate, not verified for this peak: the ρ·div v term of the converging beam, which 1D does not have and which is not suppressed at large γ. §9.4 already attributes the gain beam's first-bend energy to it, and on the test dipole a beam expanding by its dispersion lost 8–27% less than the steady state through the same term (progress_gpu.md §20). Comparisons with 1D or the analytic steady state are clean only for a parallel beam with negligible energy spread.
 * **3D** (x, y, z) is not implemented; the formulas and the loop generalise, the cost does not trivially.
 
 ---
@@ -528,6 +531,8 @@ Why the loss beam costs 5× Sergei's per kick (per point 131 vs 60 ms with the s
 ## 11. Parameter reference
 
 Defaults from `params.py` and `deposit_smooth.py`; the "BC20 reference" column is the recipe of progress_facet_bc20.md §9n.
+
+Unknown keys raise. The options removed in the 2026-11-27 cleanup are listed in `params.REMOVED_INTEGRATION`: `xi_bands`, `integrand_kernel`, `x_adapt` (only `error` now), `threads`, `threads_min_points`, `far_adapt`, `far_adapt_base`, `near_adapt_x_rounds` and `near_adapt_x_max`. An old config may still name them with the value that is now built in; any other value raises.
 
 ### `particle_deposition`
 
@@ -567,6 +572,8 @@ Defaults from `params.py` and `deposit_smooth.py`; the "BC20 reference" column i
 | `mesh_z_quantile` | None | charge mesh: the z axis on the [q, 1−q] quantiles (+ pad) built from the particles inside, particles beyond get the edge kick; default every particle, which lets a sparse tail take nodes (0.001 in the BC20 recipe) |
 | `pedestal_warn` | 0.05 | same | dropped-charge diagnostic threshold |
 | `write_wakes`, `write_beam`, `workdir`, `write_name` | True, None, '.', '' | | output |
+| `backend`, `device` | numba, cpu | | wake evaluation: `torch` selects the torch backend on `device` (§12) |
+| `torch_chunk`, `torch_compile`, `torch_bands`, `torch_deposit`, `torch_deterministic` | 2²¹, False, False, False, True | (GPU runs: compile, bands, deposit on) | torch backend: nodes per batch; fused compiled integrand; band solve and near-adapt on the device; snapshot deposit on the device; deterministic algorithms (§12) |
 
 ### `CSR_integration`
 
@@ -592,11 +599,11 @@ Defaults from `params.py` and `deposit_smooth.py`; the "BC20 reference" column i
 | `drift_causal_reach`, `drift_causal_grade`, `drift_causal_scan` | True, 0.005, 128 | in the drift after a bend: the regular layout keeps the n_fl = 1 reach, sources below it (the previous bend, the straight between) get a region from the causal edge graded in u; bounded by s′ = 0 and the retained history (§5.2) |
 | `near_adapt`, `near_adapt_eps`, `near_adapt_scan_dz`, `near_adapt_scan_iter` | False, 0.02, 0.25, 4 | adaptive near s′ nodes (BC20 reference: on) |
 | `near_adapt_max_scan`, `near_adapt_max_nodes`, `near_adapt_max_ratio` | 4000, 2000, 1.5 | their caps and grading |
-| `near_adapt_x`, `near_adapt_x_rounds`, `near_adapt_x_max` | False, 4, 4 | adaptive x′ nodes on flagged near columns (BC20 reference: on) |
+| `near_adapt_x` | False | error-based x′ refinement in the near region (BC20 reference: on) |
+| `x_adapt_tol`, `x_adapt_rounds` | 1e-3, 4 | refinement: halve the x′ cells of the columns with the largest trapezoid error until the rest is below tol of the region's gross sum, at most `rounds` times (§5.4) |
 | `far_adapt_x` | True | the same on the far region (needs the two above) |
-| `integrand_kernel` | `numba` | `numba`: the integrand arithmetic fused per point (integrand_kernel.py); `numpy`: the original whole-array path. Bit-identical; numba is ~8% faster per wake point (§9.5). |
 | `transverse_terms` | all | `W1` drops the ∂ₜρ terms (diagnostic only) |
-| `ibp`, `ibp_check`, `ibp_check_xbins`, `ibp_check_tol` | False, 0, 400, 1e-3 | integration by parts (robustness, not speed; §5.7) and the shipped-vs-by-parts check (3 in the BC20 recipe) |
+| `ibp`, `ibp_j0`, `ibp_check`, `ibp_check_xbins`, `ibp_check_tol`, `ibp_check_zone_max` | False, 0.25, 0, 400, 1e-3, 1.0 | integration by parts (robustness, not speed; §5.7) and the shipped-vs-by-parts check (3 in the BC20 recipe) |
 
 ### `step_control`
 
@@ -609,12 +616,66 @@ Defaults from `params.py` and `deposit_smooth.py`; the "BC20 reference" column i
 | `kick_tol`, `kick_h_max` | 0.01, 1.0 | 0.005, 0.5 | csr1d placement |
 | `kick_prepass_particles` | None | 20000 | pre-pass subsample |
 | `kick_kappa_refine`, `kick_h_exit` | None, None | 4, 0.1 | kicks for 2D-only transients |
-| `n_sub` | — | 400 | linear-optics scan resolution of the auto schedule |
+| `n_sub` | 400 | same | linear-optics scan resolution of the auto schedule |
+| `particle_split`, `deposit_split` | False, False | — | per-rank slices of the tracking and the deposit under MPI (§8) |
+| `m_steps`, `m_steps_xi`, `tau_frac`, `edge_steps`, `h_min`, `h_max`, `dyadic`, `r_floor`, `force_nodes`, `max_memory_gb` | see `AUTO_DEFAULTS` | — | overrides of the auto schedule (§6.2) |
 
 ### `CSR_1D` (CSR1D runs and the pre-pass)
 
 `nbins` 300, `bin_mode` extent / quantile / peak, `bin_quantile` 0.05, `bins_per_fwhm` 20, `max_bins` 20000, `nsmooth` 2, `kick_interp` spline, `drift_cutoff` 0.0, `record` false. The pre-pass and the BC20 1D reference use `bin_mode: peak`.
 
+
+## 12. The torch backend: GPU evaluation and differentiable runs
+
+`CSR_computation.backend: torch` evaluates the wake mesh with PyTorch on `device` (`cpu` or `cuda`) instead of the numba kernels. Everything is float64: the ±∂ρ/∂x cancellation of §5.7 needs it, and Apple's MPS has no float64. The code is in `torch_backend/`; its development log is `progress_gpu.md`.
+
+**How the work is split.** A wake point's quadrature nodes are fixed before any integrand value is known, except for the x′ refinement, which looks at the values. So numpy still makes every structural decision and torch evaluates the values:
+- numpy decides the s′ layout, the bands and the taper (`wake_layout`, batched over mesh points by `wake_layouts`, §5);
+- `TorchWake` (`torch_backend/evaluate.py`) packs every live column of every mesh point into flat tensors, expands them to nodes in chunks of `torch_chunk` (2²¹), and evaluates the integrand in one batched pass;
+- it repeats `_adapt_x_error` for all columns at once; since 2026-12-01 the column selection runs on the device too;
+- it integrates the polar patch the same way.
+
+The options:
+
+| option | effect |
+|---|---|
+| `torch_compile` | fuses the history interpolation and the integrand with `torch.compile`; about 10× on the GPU, where the unfused evaluation is bound by memory traffic. Needs a C compiler and the CUDA headers; the first calls compile. |
+| `torch_bands` | the layout's band solve (`bands_t.BandSolver`) and the batched near-adapt node construction (`near_adapt_t`) on the device |
+| `torch_deposit` | the snapshot deposit on the device (`deposit_device`) |
+| `torch_deterministic` (default True) | deterministic CUDA algorithms: the same machine and software give the same bits, at a few percent of the run time |
+
+`ibp` has no torch path and raises. The MPI split of §8 works unchanged. Several ranks sharing one GPU parallelise only the CPU part of the layout: 1.18× at best with 4 ranks and MPS on an RTX 5000 Ada (progress_gpu.md §21).
+
+**Agreement with numba.** Each kick's wake mesh agrees to 4e-14–1e-13 of its largest |W| on the golden case. Where the x′ refinement is on, round-off can decide a threshold tie: 7e-7 on a BC20 state, bounded by `x_adapt_tol`. With `torch_bands` the layout has the same node counts at every point, and the nodes and band edges agree to 1e-10 (`test_torch_band_solver_reproduces_the_layout`).
+
+**Run time.** On an RTX 5000 Ada the compiled evaluation of one wake mesh is about 40× one numba core. Indranil's full BC20 run (1e6 particles, 315 kicks, §9.4 recipe) takes 26.3 min with compile, bands and deposit on the device (2026-12-01). On the Mac, numba with 6 MPI ranks takes 2.6 h. The energy loss is −23.838 MeV against −23.834 MeV with numba (progress_gpu.md §12, §22). About 2.3 s of a 3.7 s kick is now GPU work, and the rest is the Python layout generators and the wake mesh.
+
+**Differentiable runs.** `torch_backend.diff.CSR2DDiff` is CSR2D with a torch shadow of the beam. As above, the numpy run makes every structural decision on the detached values: the schedule, the frames and windows, the fit masks, the wake mesh, the layout, the refinement selection and the history retention. Torch recomputes the values with gradients:
+- tracking (bmadx on torch particles, with element parameters as tensors: bend angle, E1, E2, K1, K2);
+- the B-spline deposit, as a custom autograd function, with FFT smoothing and the fits;
+- the history interpolation, the integrand and the quadrature sums;
+- the bilinear kick lookup;
+- the CSR geometry, which follows the bend angles.
+
+`csr1d_diff.CSR1DDiff` does the same for the 1D model, with a cloud-in-cell deposit and linear kick interpolation (the histogram and spline of `CSR1D` carry no gradient). `beam_param` builds the initial beam as a differentiable function of distribution parameters on fixed random draws:
+- `BeamTransform`: knobs on a given beam (position, length, current-profile knots, energy spread, chirp);
+- `BeamFromParams`: Twiss parameters, emittances, a Gaussian or spline current profile, chirp;
+- `NeuralBeam`: a neural-network generator.
+
+These distribution parameters, not single particles, are the useful inputs for optimisation and inversion. Options:
+- `structure=` replays a run's recorded structure, so a finite difference sees exactly the map the gradient differentiates;
+- `checkpoint=True` recomputes each integrand chunk and deposit in the backward pass;
+- `segment=k` keeps only every k-th beam and sweeps backwards segment by segment: 9.8 GB for the 1e6-particle chicane, against an estimated > 23 GB with a checkpoint at every step.
+
+Validation (progress_gpu.md §3, §13, §17):
+- the forward pass equals CSR2D to 4e-16;
+- autodiff agrees with central differences, structure replayed, to 1e-7 – 5e-5 for the coordinates, bend angle, K1 and K2 (2D) and for the beam parameters (1D); the 2D beam-parameter test passes at its 1e-4 tolerance;
+- on a long dipole the gradients of the exit wake with respect to σ_z, θ and σ_x match the steady-state slopes −4/3, +2/3 and 0 to within 0.9% (2D) and 0.8% (1D).
+
+The backward pass costs about 1.3–2× the forward pass after the gathers from few-row tables were given a masked-sum backward (`gather.take`, progress_gpu.md §18).
+
+**Limits.** The gradient is that of the forward map at fixed structure. Where a parameter's true effect is small, the free-structure result can jump between pieces: on the coarse 20k chicane at a quarter of the benchmark chirp, ⟨ΔE⟩ moved by up to 4% between θ values 0.5% apart while the frozen-structure gradient was exact for its piece (progress_gpu.md §19). There are no element-length derivatives (lengths move the schedule), no MPI for the differentiable drivers, and no forward mode.
+
 ---
 
-*Facts not verified against a primary source: the chicane beam's σ_z (200 µm) and shear are read from `chicane_init_beam.yaml` and the test header; the "about 2 h alone" run time of the BC20 reference is the log's own estimate (the measured 147 min included a shared hour). The loss beam's rerun with `far_adapt_x` had not finished when this was written; its numbers in §9.4 are from the run without it.*
+*Facts not verified against a primary source: the chicane beam's σ_z (200 µm) and shear are read from `chicane_init_beam.yaml` and the test header; the "about 2 h alone" run time of the BC20 reference is the log's own estimate (the measured 147 min included a shared hour). The first loss-beam table of §9.4 is from the run without `far_adapt_x`; `loss_v2` includes it.*
