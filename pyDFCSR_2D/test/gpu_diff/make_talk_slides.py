@@ -68,8 +68,8 @@ def content_slide(title, sub=None, n=None):
     s.shapes.title.text = title
     if sub:
         textbox(s, 0.5, 1.22, 12.3, 0.4, [sub], size=16, color=MUTED)
-    if n:
-        textbox(s, 12.3, 7.0, 0.8, 0.4, [str(n)], size=14, color=RGBColor(0, 0, 0), align=PP_ALIGN.RIGHT)
+    n = len(prs.slides._sldIdLst)       # numbered by position (the n arguments are only labels)
+    textbox(s, 12.3, 7.0, 0.8, 0.4, [str(n)], size=14, color=RGBColor(0, 0, 0), align=PP_ALIGN.RIGHT)
     return s
 
 
@@ -260,6 +260,18 @@ callout(s, 8.3, 1.45, 4.5, 2.25, [
     ('A 2% halo at a hard grid edge: 2% wake error; tapered in u: 0.1%.', B),
 ], size=13)
 picture(s, 'density_frame.png', 0.5, 4.2, w=12.3)
+
+# 9b -------------------------------------------------------------------------------- interpolation
+s = content_slide('Reading the history', 'the integrand needs ρ, ∂ρ/∂x′, ∂ρ/∂z′, v_x, ∂v_x/∂x′ at (x′, z′, t_ret)', 10)
+picture(s, 'talk_eq_interp.png', 0.55, 1.65, w=6.3)
+textbox(s, 7.5, 1.7, 5.4, 2.6, [
+    ('Blend the frame, not the field: centroids and second moments linearly (tilt τ = cov/var_z), widths '
+     'log-linearly; then read both snapshots\' fixed grids at the same (u, w).', B),
+    ('Blending τ itself fails across a waist (the orientation passes 90°); blending the full covariance fattens '
+     'σξ by a(1 − a)(Δτ)² var_z, 8–10× at high tilt.', B),
+    ('All five fields in one pass (4×4 B-spline taps, two snapshots); ~45% of a field point\'s time.', B),
+], size=13)
+picture(s, 'interp_frame.png', 0.85, 4.35, w=11.6)
 
 # 10 -------------------------------------------------------------------------------- validation
 s = content_slide('Validation: steady-state CSR',

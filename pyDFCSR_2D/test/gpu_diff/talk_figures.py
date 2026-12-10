@@ -89,10 +89,25 @@ def eq_causal():
     plt.close(fig)
 
 
+def eq_interp():
+    fig = plt.figure(figsize=(6.6, 2.1))
+    L = [(0.98, r'$a=\frac{t_{\rm ret}-t_k}{t_{k+1}-t_k},\quad w=\frac{z^\prime-\bar z_a}{\sigma_{z,a}},\quad'
+                r'u=\frac{x^\prime-\bar x_a(z^\prime)}{\sigma_{\xi,a}}-g_a(w)$', 15),
+         (0.66, r'$\hat F=(1-a)\,F_k(u,w)+a\,F_{k+1}(u,w),\qquad\rho(x^\prime,z^\prime,t_{\rm ret})=\frac{\hat F}{\sigma_{\xi,a}\,\sigma_{z,a}}$', 15),
+         (0.33, r'$\partial_{x^\prime}\rho=\frac{\partial_u\hat F}{\sigma_\xi\,J},\quad'
+                r'\partial_{z^\prime}\rho=\frac{1}{J}\left[\frac{\partial_w\hat F}{\sigma_z}-'
+                r'\left(\frac{\tau_a}{\sigma_\xi}+\frac{g_a^\prime}{\sigma_z}\right)\partial_u\hat F\right],\quad J=\sigma_\xi\sigma_z$', 14)]
+    for y, t, sz in L:
+        fig.text(0.01, y, t, fontsize=sz, va='top', color=INK)
+    fig.savefig(os.path.join(OUT, 'talk_eq_interp.png'), dpi=220, transparent=True, bbox_inches='tight', pad_inches=0.05)
+    plt.close(fig)
+
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     eq_retarded()
     gpu_times()
     theta_scan()
     eq_causal()
+    eq_interp()
     print('written to', os.path.abspath(OUT))
