@@ -116,8 +116,8 @@ def comoving_fields(H, x, z, t):
             jj = j0 + dj
             wgt = (wi * bspline3(w_cell - jj) * ((jj >= 0) & (jj < n_w))).unsqueeze(-1)
             idx = iic * n_w + jj.clamp(0, n_w - 1)
-            acc0 = acc0 + flat[base0 + idx] * wgt
-            acc1 = acc1 + flat[base1 + idx] * wgt
+            acc0 = acc0 + take(flat, base0 + idx) * wgt
+            acc1 = acc1 + take(flat, base1 + idx) * wgt
     hat = b.unsqueeze(-1) * acc0 + a.unsqueeze(-1) * acc1
     rho_h, rho_hu, rho_hw, vx_h, vx_hu = hat.unbind(-1)
     jac = s_xi * s_z

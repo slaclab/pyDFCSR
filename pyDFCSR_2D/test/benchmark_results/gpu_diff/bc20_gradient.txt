@@ -1,0 +1,5 @@
+
+=== BC20 gradient 2026-12-11 06:09: b176_v2, N = 200000 of 1e6, k = 10, to s = 3.01 m, 37 kicks, 12 stored beams
+  forward (no graph) 169 s, segmented gradient 46705 s, peak GPU memory 8.26 GB
+  <dE> = -2.66458 MeV; d<dE>/dchirp = 5.12738e-05 MeV m, d/dz_scale = 2.14321e+00 MeV, d/despread_scale = 4.97688e-01 MeV
+  d<dE>/d(profile knot) at w = -4: -1.398e-01, -3: -2.796e-01, -2: +9.721e-02, -1: +1.023e+00, +0: -1.942e-01, +1: +5.373e-02, +2: -1.758e-01, +3: -2.561e-01, +4: -1.281e-01

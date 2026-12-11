@@ -103,6 +103,12 @@ class TorchWake:
             # graph as in the forward pass; dynamo's LRU reordering of its cached graphs could pick
             # another one (CheckpointError on the chicane, progress_gpu.md 18)
             torch._C._dynamo.eval_frame._set_lru_cache(False)
+            # do not tie unrelated dimensions that happen to be equal (e.g. 100 history u bins and a
+            # 100-node chunk axis): each such coincidence became a guard, and the varying chunk
+            # shapes of a recomputed segment broke it, recompiling forward and backward graphs
+            # every few kicks (BC20 gradient: 1260 s per kick, progress_gpu.md 24)
+            import torch.fx.experimental._config as fx_config
+            fx_config.use_duck_shape = False
         self._integrand = torch.compile(integrand, dynamic=True) if compile else integrand
         self.device = torch.device(device)
         self.chunk = int(chunk)

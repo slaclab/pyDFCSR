@@ -187,17 +187,19 @@ def test_cuda_runs_are_bit_reproducible():
 
 
 def test_take_gradient_matches_indexing():
-    """gather.take: same values and gradients as table[idx], for spans below and above SPAN."""
+    """gather.take: the same values as table[idx], and the same gradients to round-off, for tiny,
+    small and large tables with heavily duplicated indices; repeated backward passes bit-identical."""
     import torch
-    from pyDFCSR_2D.torch_backend.gather import SPAN, take
+    from pyDFCSR_2D.torch_backend.gather import take
     g = torch.Generator().manual_seed(1)
-    for n, lo, hi, cols in ((5, 0, 5, ()), (2040, 700, 730, (6,)), (2040, 0, 2040, (2,))):
+    for n, lo, hi, cols in ((2, 0, 2, ()), (5, 0, 5, ()), (2040, 700, 730, (6,)), (2040, 0, 2040, (2,))):
         T = torch.randn(n, *cols, generator=g, dtype=torch.float64, requires_grad=True)
-        idx = torch.randint(lo, hi, (20000,), generator=g)
+        u = torch.rand(20000, generator=g) ** 6                       # heavy duplication
+        idx = (lo + (u * (hi - lo)).long()).clamp(max=n - 1)
         w = torch.randn(20000, *cols, generator=g, dtype=torch.float64)
-        assert (hi - lo <= SPAN) == (n != 2040 or hi - lo == 30)
         ref, = torch.autograd.grad((T[idx] * w).sum(), T)
         y = take(T, idx)
         assert torch.equal(y, T[idx])
-        got, = torch.autograd.grad((y * w).sum(), T)
-        assert torch.allclose(got, ref, rtol=1e-12, atol=1e-12)
+        got = [torch.autograd.grad((take(T, idx) * w).sum(), T)[0] for _ in range(3)]
+        assert torch.allclose(got[0], ref, rtol=1e-12, atol=1e-12)
+        assert all(torch.equal(got[0], x) for x in got[1:])

@@ -1182,3 +1182,61 @@ in every run):
 **OPEN, narrowed:** the 18% gap between autodiff and the free-structure slope at fine integration;
 and an aliasing-robust integration in drifts (finer drift nodes, or nodes that move with the source
 strip).
+
+## 24. The BC20 gradient: the backward pass of the integrand's table lookups (2026-12-11)
+
+**Symptom.** The first BC20 gradient (Indranil's b176_v2, 2e5 of the 1e6 particles, the production
+recipe, segment checkpointing with k = 10; `test/gpu_diff/run_bc20_gradient.py`) to s = 3.01 m
+(37 kicks) worked, but slowly: forward pass (no graph) 169 s, segmented gradient 46 705 s (13 h), peak
+GPU memory 8.3 GB. The result: ⟨ΔE⟩ = −2.665 MeV, d⟨ΔE⟩/d z_scale = 2.14 MeV, d/d espread_scale =
+0.50 MeV, d/d chirp = 5.1e-5 MeV m, and the 9 profile-knot gradients.
+
+**Mechanism.** Each kick is recomputed once in the reverse sweep, as designed (9.4 s and 3.9 s for the
+first two), but the backward pass of a segment did not finish in 15 min. Stack samples of the
+autograd thread (py-spy) were all in `gather.take`'s backward. The backward pass of a lookup
+`table[idx]` adds the gradient of every node into the row it read. PyTorch's deterministic CUDA
+scatter for that sums each run of equal indices serially, so millions of nodes reading the same few
+rows make it slow. §18's masked-sum fast path covered only lookups spanning ≤ 64 rows. On BC20 the far
+regions reach metres back and the history keeps many snapshots, so the orbit-table and frame lookups
+span hundreds to thousands of rows. They fell back to the slow scatter, about 70 ms per call and
+~7000 calls per kick, and the span check synchronised the device on every call.
+
+**Fix 1: the embedding backward.** `take`'s backward is now `aten.embedding_dense_backward`, the
+scatter of an embedding lookup. It splits long runs of equal indices into parallel pieces, is
+bit-identical over repeated calls, and needs no span check:
+
+| backward of a lookup, 5e5 heavily duplicated indices | index_put (accumulate) | embedding backward |
+|---|---|---|
+| orbit-like table, 2040 × 6, indices over 400 rows | 29.3 ms | 1.5 ms |
+| frame-like table, 300 × 2 | 31.0 ms | 1.7 ms |
+| field grid, 300 000 × 5 | 10.2 ms | 0.95 ms |
+
+The results are the same to 1e-11 (summation order). The 300k-row field-grid gather of the
+interpolation now goes through `take` as well.
+
+**Fix 2: lookups out of `torch.compile` in gradient mode.** Inside a compiled region Inductor
+decomposes the embedding backward back into an accumulating `index_put_`; the generated backward
+graph had 171 of them. A compiled `take` costs 60–76 ms per call, an eager one 3.5 ms. `take` now
+calls the autograd function through `torch.compiler.disable` only when the table requires a gradient
+and gradients are recorded. A run without gradients still traces the plain gather into the fused
+kernel, so the forward speed of production runs is unchanged. In gradient mode the compiled
+integrand is broken into pieces at each lookup.
+
+**Also:** `use_duck_shape = False` when compiling. Coincidentally equal dimensions (100 history u bins,
+a 100-node chunk axis) had become guards, and the varying chunk shapes of a recomputed segment broke
+them: 18 recompilations in the first 0.5 m, 7 without duck shaping.
+
+**Where it stands** (first 0.3 m of BC20, 20k particles, compiled):
+
+| | before | after both fixes |
+|---|---|---|
+| recompute of one kick (with graph) | 4–9 s | ~20 s (the graph breaks) |
+| backward of a segment (2–3 kicks) | > 15 min (did not finish) | 288 s / 411 s, ~140 s per kick |
+
+That is still ~35× the forward kick; a full BC20 gradient would take ~14 h. What dominates now is not
+yet known. An operator profile of 0.15 m was stopped because the machine ran low on memory (the
+profiler keeps every event). **OPEN.**
+
+Tests: `test_take_gradient_matches_indexing` (tiny to large tables, heavy duplication, repeated
+backward passes bit-identical) and the torch backend, differentiable and beam-parameter suites pass
+(24).
