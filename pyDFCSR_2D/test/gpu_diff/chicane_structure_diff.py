@@ -33,7 +33,7 @@ def log(msg):
     open(os.path.join(CG.OUT, 'chicane_structure_diff.txt'), 'a').write(msg + '\n')
 
 
-def run(cfgf, c0, d):
+def run(cfgf, c0, d, structure=None):
     th = torch.tensor(CG.THETA0 * (1 + d), dtype=torch.float64, device=DEV)
     params = {}
     for b, (sgn, edge) in CG.BENDS.items():
@@ -49,7 +49,7 @@ def run(cfgf, c0, d):
     CSR2DDiff._kick = kick
     try:
         with torch.no_grad(), contextlib.redirect_stdout(io.StringIO()):
-            dd = CSR2DDiff(input_file=cfgf, coords=c0.clone(), params=params, device=DEV)
+            dd = CSR2DDiff(input_file=cfgf, coords=c0.clone(), params=params, device=DEV, structure=structure)
             dd.run()
     finally:
         CSR2DDiff._kick = orig
@@ -72,11 +72,14 @@ def main():
     res = {}
     if '--compare' in sys.argv:              # the runs were made separately (one process per angle)
         for d in ds:
-            res[d] = pickle.load(open(f'/tmp/chicane_structure_{d:g}.pkl', 'rb'))
+            res[d] = pickle.load(open(f'/tmp/chicane_structure_{d:g}{"_fine" if "--fine" in sys.argv else ""}.pkl', 'rb'))
         return compare(ds, res)
     with tempfile.TemporaryDirectory() as tmp:
         cfgf = CG.config(tmp, 20000)
         cfg = yaml.safe_load(open(cfgf))
+        if '--fine' in sys.argv:                 # finer integration only (deposition, mesh, schedule unchanged)
+            cfg['CSR_integration'].update(xbins=200, zbins=400, far_zbins=400)
+            yaml.safe_dump(cfg, open(cfgf, 'w'))
         bf = cfg['input_beam']['distgen_input_file']
         beam = yaml.safe_load(open(bf))
         beam['transforms']['s1']['shear_coefficient']['value'] = -180.0 * F
@@ -86,12 +89,23 @@ def main():
         p0 = ref.beam.particle
         c0 = torch.as_tensor(np.stack([p0.x, p0.px, p0.y, p0.py, p0.z, p0.pz])).to(DEV)
         E0 = ref.beam.init_energy
+        if '--replay' in sys.argv:            # run ds[1] with the full structure recorded at ds[0]
+            d0, d1 = ds[0], ds[1]
+            dd, _ = run(cfgf, c0, d0)
+            rec = dd.record
+            de0 = (float(dd.tp.pz.mean()) - float(c0[5].mean())) * E0 / 1e3
+            dd, _ = run(cfgf, c0, d1, structure=rec)
+            de1 = (float(dd.tp.pz.mean()) - float(c0[5].mean())) * E0 / 1e3
+            log(f'  replay: theta (1 + {d0:g}) free {de0:.4f} keV; theta (1 + {d1:g}) with the structure of {d0:g}: {de1:.4f} keV '
+                f'(free-structure run at {d1:g}: see above)')
+            return
         for d in ds:
             dd, trace = run(cfgf, c0, d)
             res[d] = dict(trace=trace, recs=[summary(r) for r in dd.structure], E0=E0,
                           dE=(float(dd.tp.pz.mean()) - float(c0[5].mean())) * E0 / 1e3)
-            pickle.dump(res[d], open(f'/tmp/chicane_structure_{d:g}.pkl', 'wb'))
-            log(f'  theta (1 + {d:g}): <dE> = {res[d]["dE"]:.4f} keV, {len(trace)} kicks')
+            pickle.dump(res[d], open(f'/tmp/chicane_structure_{d:g}{"_fine" if "--fine" in sys.argv else ""}.pkl', 'wb'))
+            log(f'  theta (1 + {d:g}){" [fine integration]" if "--fine" in sys.argv else ""}: <dE> = {res[d]["dE"]:.4f} keV, {len(trace)} kicks, '
+                f'D3 (9.9 < s < 11.8 m) {sum(v for x, v in trace if 9.9 < x < 11.8) * E0 / 1e3:.3f} keV')
     if len(ds) > 1:
         compare(ds, res)
 

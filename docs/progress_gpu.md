@@ -1117,3 +1117,68 @@ is the level of the round-off ties in the layout and refinement decisions. The M
 `test_xi_bands_equiv.py` were deleted. They called the single-band locator `_retarded_xi_band` and
 toggled the `xi_bands` option, both removed in the 2026-11-27 cleanup, so they could no longer run.
 Their results are recorded in progress_comoving_interp.md.
+
+## 23. The jumps of the coarse 2D chicane result were quadrature aliasing, not structure (2026-12-10)
+
+**What was open (§19).** On the coarse 20k chicane at a quarter of the benchmark chirp (f = 0.25), the
+free-structure ⟨ΔE⟩ jumped by up to 8 keV between θ values 0.5% apart, and the autodiff gradient had
+the wrong sign. The suspect was the discrete structure: node counts, refinement choices, snapshot
+thinning, frames.
+
+**Mechanism found.** The jumps are in the values, not the structure. After B3 the source of the drift
+wake is a thin oblique strip of the retarded beam above the causal edge. As θ changes, the strip moves
+relative to the quadrature nodes. The coarse layout (60 x′ nodes, 100 near and 100 far s′ columns)
+samples it with an aliasing error that changes rapidly with θ. With the structure frozen the
+integrand still slides across the fixed nodes, so a frozen-structure run shows the same jumps. With
+finer integration the D3 energy agrees with 1D and varies smoothly.
+
+**Evidence** (`test/gpu_diff/chicane_structure_diff.py`, `chicane_theta_scan.py`; RTX 5000 Ada; 77 kicks
+in every run):
+
+1. **The structure of neighbouring runs.** Between θ(1 + 0.5%) and θ(1 + 1%) the kick positions are
+   identical, the snapshot sets are identical, and the x′ refinement is off in this setup. The layout
+   column counts differ by about 0.1%. The 8.4 keV change comes from eight consecutive kicks in D3
+   (s = 10.0–11.7 m), each by 0.7–1.2 keV; the other kicks change by about 0.025 keV.
+2. **The structure swap.** θ(1 + 1%) run with the structure recorded at θ(1 + 0.5%) gives
+   −227.45 keV, against −225.70 with its own structure and −217.34 at θ(1 + 0.5%). So the change
+   survives a frozen structure.
+3. **A fine θ scan, +0.5% to +1%, in 0.1% steps.** The change per step is −1.41, −1.88, −1.97, −1.64
+   and −1.47 keV: a smooth, steep ramp, not a step. Its slope is about −3.5e4 keV/rad, against the
+   autodiff +1.78e4 at θ₀.
+4. **1D in D3** (the 8 kicks in 9.9 < s < 11.8 m):
+
+| ⟨ΔE⟩ in D3 [keV] | θ₀ | θ + 0.5% | θ + 1% |
+|---|---|---|---|
+| 1D | −19.37 | −19.42 | −19.48 |
+| 2D coarse (60 x′, 100/100 s′) | −13.21 | −11.49 | −17.96 |
+| 2D fine (200 x′, 400/400 s′) | −20.07 | −19.88 | −19.55 |
+
+5. **The total and the gradient at fine integration:**
+
+| | θ₀ | θ + 0.5% | θ + 1% |
+|---|---|---|---|
+| 2D coarse, total ⟨ΔE⟩ [keV] | −217.16 | −217.34 | −225.70 |
+| 2D fine, total ⟨ΔE⟩ [keV] | −223.99 | −225.67 | −227.22 |
+
+| f = 0.25, d⟨ΔE⟩/dθ [keV/rad] | coarse | fine |
+|---|---|---|
+| autodiff (frozen structure) | +1.78e4 | −8.72e3 |
+| finite differences, structure replayed | +1.78e4 | −8.73e3 |
+| free-structure scan, ±0.5% (left / right) | −7.8e3 (±2%; jagged) | −7.36e3 (−7.75e3 / −6.96e3) |
+| 1D | −5.95e3 | −5.95e3 |
+
+**What this means.**
+- The structure-freezing approximation is not what broke the coarse gradients. With a resolved
+  quadrature, autodiff agrees with the replayed finite differences to 1e-3. It is 18% steeper than the
+  free-structure slope, which still shows curvature at ±0.5%. That 18% is what the frozen-structure
+  terms and the remaining 20k-particle and resolution effects leave.
+- A gradient needs the quadrature resolved on the scale over which the parameter moves the source.
+  That is stricter than resolving the forward value at one point: the coarse total was off by only
+  3%, but its θ-dependence was wrong in sign. The test is cheap: an aliasing-dominated setup shows a
+  jagged free-structure scan, or a disagreement between the free scan and autodiff.
+- The 4.5× 1D/2D gradient gap at f = 1 (§13, §19) was measured on the same coarse setup. It should be
+  re-measured at fine integration before it is interpreted.
+
+**OPEN, narrowed:** the 18% gap between autodiff and the free-structure slope at fine integration;
+and an aliasing-robust integration in drifts (finer drift nodes, or nodes that move with the source
+strip).

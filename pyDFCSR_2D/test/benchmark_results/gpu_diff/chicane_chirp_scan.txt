@@ -25,3 +25,6 @@
   [theta check f = 0.25] free structure, theta +-0.5%: <dE> -218.3973 / -217.1622 / -217.3358 keV (77/77/77 kicks) -> central +2.1976e+03, left +5.1143e+03, right -7.1896e+02 keV/rad
   [theta check f = 0.25] free structure, theta +-1%: <dE> -221.1879 / -217.1622 / -225.6971 keV (77/77/77 kicks) -> central -4.6679e+03, left +8.3348e+03, right -1.7671e+04 keV/rad
   [theta check f = 0.25] free structure, theta +-2%: <dE> -215.1641 / -217.1622 / -230.2690 keV (77/77/77 kicks) -> central -7.8183e+03, left -2.0685e+03, right -1.3568e+04 keV/rad
+  [theta check f = 0.25 fine] 2D <dE> = -223.9899 keV, autodiff d<dE>/dtheta = -8.71947e+03 keV/rad, 77 kicks
+  [theta check f = 0.25 fine] replayed structure, theta +-0.0001: -8.72775e+03 keV/rad
+  [theta check f = 0.25 fine] free structure, theta +-0.5%: <dE> -222.1177 / -223.9899 / -225.6714 keV (77/77/77 kicks) -> central -7.3576e+03, left -7.7524e+03, right -6.9628e+03 keV/rad

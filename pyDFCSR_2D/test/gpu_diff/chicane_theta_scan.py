@@ -27,6 +27,9 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         cfgf = CG.config(tmp, 20000)
         cfg = yaml.safe_load(open(cfgf))
+        if '--fine' in sys.argv:                 # finer integration only (progress_gpu.md 23)
+            cfg['CSR_integration'].update(xbins=200, zbins=400, far_zbins=400)
+            yaml.safe_dump(cfg, open(cfgf, 'w'))
         bf = cfg['input_beam']['distgen_input_file']
         beam = yaml.safe_load(open(bf))
         beam['transforms']['s1']['shear_coefficient']['value'] = -180.0 * f
@@ -52,15 +55,15 @@ def main():
             g = float(torch.autograd.grad(dE, (th,))[0]) if grad else None
             return float(dE), g, d.record, len(d.structure)
         e0, g0, rec, nk = run(CG.THETA0, grad=True)
-        log(f'  [theta check f = {f:g}] 2D <dE> = {e0:.4f} keV, autodiff d<dE>/dtheta = {g0:+.5e} keV/rad, {nk} kicks')
+        log(f'  [theta check f = {f:g}{" fine" if "--fine" in sys.argv else ""}] 2D <dE> = {e0:.4f} keV, autodiff d<dE>/dtheta = {g0:+.5e} keV/rad, {nk} kicks')
         h = 1e-4
         ep = run(CG.THETA0 * (1 + h), structure=rec)[0]
         em = run(CG.THETA0 * (1 - h), structure=rec)[0]
-        log(f'  [theta check f = {f:g}] replayed structure, theta +-{h:g}: {(ep - em) / (2 * h * CG.THETA0):+.5e} keV/rad')
+        log(f'  [theta check f = {f:g}{" fine" if "--fine" in sys.argv else ""}] replayed structure, theta +-{h:g}: {(ep - em) / (2 * h * CG.THETA0):+.5e} keV/rad')
         for dd in ds:
             vp, _, _, kp = run(CG.THETA0 * (1 + dd))
             vm, _, _, km = run(CG.THETA0 * (1 - dd))
-            log(f'  [theta check f = {f:g}] free structure, theta +-{100 * dd:g}%: <dE> {vm:.4f} / {e0:.4f} / {vp:.4f} keV '
+            log(f'  [theta check f = {f:g}{" fine" if "--fine" in sys.argv else ""}] free structure, theta +-{100 * dd:g}%: <dE> {vm:.4f} / {e0:.4f} / {vp:.4f} keV '
                 f'({km}/{nk}/{kp} kicks) -> central {(vp - vm) / (2 * dd * CG.THETA0):+.4e}, '
                 f'left {(e0 - vm) / (dd * CG.THETA0):+.4e}, right {(vp - e0) / (dd * CG.THETA0):+.4e} keV/rad')
 

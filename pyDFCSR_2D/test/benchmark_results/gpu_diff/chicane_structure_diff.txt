@@ -1,0 +1,64 @@
+  theta (1 + 0): <dE> = -217.1625 keV, 77 kicks
+  theta (1 + 0.005): <dE> = -217.3358 keV, 77 kicks
+  theta (1 + 0.01): <dE> = -225.6971 keV, 77 kicks
+
+=== structure diff, f = 0.25, theta steps [0.0, 0.005, 0.01]
+  0 -> 0.005: total change -0.173 keV over 77 kicks; median |per-kick change| 0.0248 keV
+    kick  62 s = 11.2198 (vs 11.2198): increment -0.075 -> +0.675 keV (change +0.750); snapshots 48/48; columns 146689/146709; patch 192/192; refined per round []/[]
+    kick  59 s = 10.4706 (vs 10.4706): increment -2.086 -> -1.807 keV (change +0.279); snapshots 48/48; columns 152725/152840; patch 192/192; refined per round []/[]
+    kick  60 s = 10.7203 (vs 10.7203): increment -1.563 -> -1.364 keV (change +0.199); snapshots 48/48; columns 150606/150944; patch 192/192; refined per round []/[]
+    kick  57 s = 9.9711 (vs 9.9711): increment -3.803 -> -3.604 keV (change +0.199); snapshots 47/47; columns 154396/154422; patch 192/192; refined per round []/[]
+    kick  63 s = 11.4696 (vs 11.4696): increment -1.746 -> -1.551 keV (change +0.195); snapshots 49/49; columns 149297/149174; patch 192/192; refined per round []/[]
+    kick  64 s = 11.7193 (vs 11.7193): increment -1.743 -> -1.624 keV (change +0.119); snapshots 49/49; columns 150947/150858; patch 192/192; refined per round []/[]
+  0.005 -> 0.01: total change -8.361 keV over 77 kicks; median |per-kick change| 0.0247 keV
+    kick  59 s = 10.4706 (vs 10.4706): increment -1.807 -> -2.990 keV (change -1.183); snapshots 48/48; columns 152840/152952; patch 192/192; refined per round []/[]
+    kick  61 s = 10.9701 (vs 10.9701): increment +0.356 -> -0.788 keV (change -1.144); snapshots 48/48; columns 148193/148360; patch 192/192; refined per round []/[]
+    kick  60 s = 10.7203 (vs 10.7203): increment -1.364 -> -2.473 keV (change -1.109); snapshots 48/48; columns 150944/151089; patch 192/192; refined per round []/[]
+    kick  63 s = 11.4696 (vs 11.4696): increment -1.551 -> -2.396 keV (change -0.845); snapshots 49/49; columns 149174/149060; patch 192/192; refined per round []/[]
+    kick  58 s = 10.2208 (vs 10.2208): increment -2.571 -> -3.344 keV (change -0.772); snapshots 48/48; columns 153649/153667; patch 192/192; refined per round []/[]
+    kick  64 s = 11.7193 (vs 11.7193): increment -1.624 -> -2.339 keV (change -0.715); snapshots 49/49; columns 150858/150787; patch 192/192; refined per round []/[]
+  replay: theta (1 + 0.005) free -217.3358 keV; theta (1 + 0.01) with the structure of 0.005: -227.4528 keV (free-structure run at 0.01: see above)
+  theta (1 + 0.006): <dE> = -218.7409 keV, 77 kicks
+  theta (1 + 0.007): <dE> = -220.6183 keV, 77 kicks
+  theta (1 + 0.008): <dE> = -222.5901 keV, 77 kicks
+  theta (1 + 0.009): <dE> = -224.2309 keV, 77 kicks
+
+=== structure diff, f = 0.25, theta steps [0.005, 0.006, 0.007, 0.008, 0.009, 0.01]
+  0.005 -> 0.006: total change -1.405 keV over 77 kicks; median |per-kick change| 0.0049 keV
+    kick  58 s = 10.2208 (vs 10.2208): increment -2.571 -> -2.791 keV (change -0.219); snapshots 48/48; columns 153649/153656; patch 192/192; refined per round []/[]
+    kick  59 s = 10.4706 (vs 10.4706): increment -1.807 -> -1.991 keV (change -0.184); snapshots 48/48; columns 152840/152868; patch 192/192; refined per round []/[]
+    kick  61 s = 10.9701 (vs 10.9701): increment +0.356 -> +0.173 keV (change -0.184); snapshots 48/48; columns 148193/148239; patch 192/192; refined per round []/[]
+    kick  60 s = 10.7203 (vs 10.7203): increment -1.364 -> -1.542 keV (change -0.178); snapshots 48/48; columns 150944/150974; patch 192/192; refined per round []/[]
+    kick  64 s = 11.7193 (vs 11.7193): increment -1.624 -> -1.759 keV (change -0.135); snapshots 49/49; columns 150858/150850; patch 192/192; refined per round []/[]
+    kick  63 s = 11.4696 (vs 11.4696): increment -1.551 -> -1.684 keV (change -0.133); snapshots 49/49; columns 149174/149154; patch 192/192; refined per round []/[]
+  0.006 -> 0.007: total change -1.877 keV over 77 kicks; median |per-kick change| 0.0048 keV
+    kick  59 s = 10.4706 (vs 10.4706): increment -1.991 -> -2.248 keV (change -0.257); snapshots 48/48; columns 152868/152889; patch 192/192; refined per round []/[]
+    kick  61 s = 10.9701 (vs 10.9701): increment +0.173 -> -0.071 keV (change -0.244); snapshots 48/48; columns 148239/148267; patch 192/192; refined per round []/[]
+    kick  60 s = 10.7203 (vs 10.7203): increment -1.542 -> -1.782 keV (change -0.240); snapshots 48/48; columns 150974/151003; patch 192/192; refined per round []/[]
+    kick  58 s = 10.2208 (vs 10.2208): increment -2.791 -> -3.014 keV (change -0.224); snapshots 48/48; columns 153656/153655; patch 192/192; refined per round []/[]
+    kick  63 s = 11.4696 (vs 11.4696): increment -1.684 -> -1.868 keV (change -0.183); snapshots 49/49; columns 149154/149123; patch 192/192; refined per round []/[]
+    kick  64 s = 11.7193 (vs 11.7193): increment -1.759 -> -1.926 keV (change -0.167); snapshots 49/49; columns 150850/150834; patch 192/192; refined per round []/[]
+  0.007 -> 0.008: total change -1.972 keV over 77 kicks; median |per-kick change| 0.0049 keV
+    kick  59 s = 10.4706 (vs 10.4706): increment -2.248 -> -2.532 keV (change -0.283); snapshots 48/48; columns 152889/152913; patch 192/192; refined per round []/[]
+    kick  61 s = 10.9701 (vs 10.9701): increment -0.071 -> -0.349 keV (change -0.277); snapshots 48/48; columns 148267/148294; patch 192/192; refined per round []/[]
+    kick  60 s = 10.7203 (vs 10.7203): increment -1.782 -> -2.046 keV (change -0.263); snapshots 48/48; columns 151003/151040; patch 192/192; refined per round []/[]
+    kick  63 s = 11.4696 (vs 11.4696): increment -1.868 -> -2.069 keV (change -0.201); snapshots 49/49; columns 149123/149105; patch 192/192; refined per round []/[]
+    kick  58 s = 10.2208 (vs 10.2208): increment -3.014 -> -3.193 keV (change -0.179); snapshots 48/48; columns 153655/153656; patch 192/192; refined per round []/[]
+    kick  64 s = 11.7193 (vs 11.7193): increment -1.926 -> -2.095 keV (change -0.168); snapshots 49/49; columns 150834/150821; patch 192/192; refined per round []/[]
+  0.008 -> 0.009: total change -1.641 keV over 77 kicks; median |per-kick change| 0.0048 keV
+    kick  59 s = 10.4706 (vs 10.4706): increment -2.532 -> -2.791 keV (change -0.259); snapshots 48/48; columns 152913/152933; patch 192/192; refined per round []/[]
+    kick  61 s = 10.9701 (vs 10.9701): increment -0.349 -> -0.591 keV (change -0.242); snapshots 48/48; columns 148294/148333; patch 192/192; refined per round []/[]
+    kick  60 s = 10.7203 (vs 10.7203): increment -2.046 -> -2.286 keV (change -0.240); snapshots 48/48; columns 151040/151058; patch 192/192; refined per round []/[]
+    kick  63 s = 11.4696 (vs 11.4696): increment -2.069 -> -2.253 keV (change -0.184); snapshots 49/49; columns 149105/149082; patch 192/192; refined per round []/[]
+    kick  64 s = 11.7193 (vs 11.7193): increment -2.095 -> -2.237 keV (change -0.142); snapshots 49/49; columns 150821/150801; patch 192/192; refined per round []/[]
+    kick  57 s = 9.9711 (vs 9.9711): increment -3.831 -> -3.947 keV (change -0.116); snapshots 47/47; columns 154426/154437; patch 192/192; refined per round []/[]
+  0.009 -> 0.01: total change -1.466 keV over 77 kicks; median |per-kick change| 0.0050 keV
+    kick  59 s = 10.4706 (vs 10.4706): increment -2.791 -> -2.990 keV (change -0.199); snapshots 48/48; columns 152933/152952; patch 192/192; refined per round []/[]
+    kick  61 s = 10.9701 (vs 10.9701): increment -0.591 -> -0.788 keV (change -0.197); snapshots 48/48; columns 148333/148360; patch 192/192; refined per round []/[]
+    kick  60 s = 10.7203 (vs 10.7203): increment -2.286 -> -2.473 keV (change -0.187); snapshots 48/48; columns 151058/151089; patch 192/192; refined per round []/[]
+    kick  63 s = 11.4696 (vs 11.4696): increment -2.253 -> -2.396 keV (change -0.143); snapshots 49/49; columns 149082/149060; patch 192/192; refined per round []/[]
+    kick  62 s = 11.2198 (vs 11.2198): increment +0.516 -> +0.391 keV (change -0.125); snapshots 48/48; columns 146568/146533; patch 192/192; refined per round []/[]
+    kick  64 s = 11.7193 (vs 11.7193): increment -2.237 -> -2.339 keV (change -0.102); snapshots 49/49; columns 150801/150787; patch 192/192; refined per round []/[]
+  theta (1 + 0) [fine integration]: <dE> = -223.9899 keV, 77 kicks, D3 (9.9 < s < 11.8 m) -20.072 keV
+  theta (1 + 0.005) [fine integration]: <dE> = -225.6714 keV, 77 kicks, D3 (9.9 < s < 11.8 m) -19.880 keV
+  theta (1 + 0.01) [fine integration]: <dE> = -227.2236 keV, 77 kicks, D3 (9.9 < s < 11.8 m) -19.552 keV
