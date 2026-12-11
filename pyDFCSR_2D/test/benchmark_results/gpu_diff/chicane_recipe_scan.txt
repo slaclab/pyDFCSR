@@ -1,0 +1,19 @@
+  [free f=0.25] theta (1 +0.000%): <dE> = -236.1213 keV, 77 kicks, 109 s
+  [free f=0.25] theta (1 -2.000%): <dE> = -227.4014 keV, 77 kicks, 87 s
+  [free f=0.25] theta (1 -1.500%): <dE> = -229.6435 keV, 77 kicks, 87 s
+  [free f=0.25] theta (1 -1.000%): <dE> = -231.8043 keV, 77 kicks, 89 s
+  [free f=0.25] theta (1 -0.500%): <dE> = -233.9094 keV, 77 kicks, 87 s
+  [free f=0.25] theta (1 +0.500%): <dE> = -238.1814 keV, 77 kicks, 88 s
+  [free f=0.25] theta (1 +1.000%): <dE> = -240.1988 keV, 77 kicks, 90 s
+  [free f=0.25] theta (1 +1.500%): <dE> = -242.1222 keV, 77 kicks, 89 s
+  [free f=0.25] theta (1 +2.000%): <dE> = -244.1926 keV, 77 kicks, 88 s
+  [free f=1] theta (1 +0.000%): <dE> = -2774.4037 keV, 105 kicks, 133 s
+  [free f=1] theta (1 -2.000%): <dE> = -1965.2355 keV, 105 kicks, 120 s
+  [free f=1] theta (1 -1.500%): <dE> = -2122.5971 keV, 105 kicks, 119 s
+  [free f=1] theta (1 -1.000%): <dE> = -2305.8539 keV, 105 kicks, 119 s
+  [free f=1] theta (1 -0.500%): <dE> = -2519.3704 keV, 105 kicks, 120 s
+  [free f=1] theta (1 +0.500%): <dE> = -3084.6339 keV, 105 kicks, 120 s
+  [free f=1] theta (1 +1.000%): <dE> = -3465.5746 keV, 105 kicks, 120 s
+  [free f=1] theta (1 +1.500%): <dE> = -3953.4495 keV, 105 kicks, 120 s
+  [free f=1] theta (1 +2.000%): <dE> = -4593.8103 keV, 105 kicks, 121 s
+  [grad f=0.25] theta (1 +0.000%): <dE> = -236.1213 keV, autodiff -1.58696e+04 keV/rad, peak 16.8 GB, replayed FD -1.58405e+04 (1603 s)

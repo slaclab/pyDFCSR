@@ -315,18 +315,18 @@ picture(s, 'talk_gpu_times.png', 6.8, 1.7, w=6.2)
 picture(s, 'ad_vs_fd.png', 6.8, 4.35, w=6.2)
 
 # 12 -------------------------------------------------------------------------------- open problem
-s = content_slide('Gradients need a resolved quadrature', None, 13)
+s = content_slide('Gradients and adaptive quadrature', None, 13)
 picture(s, 'talk_theta_scan.png', 0.4, 1.5, w=7.6)
 textbox(s, 8.3, 1.45, 4.6, 5.6, [
-    ('Coarse layout (60 x′, 100 s′ columns): ⟨ΔE⟩ jumps by up to 8 keV for 0.5% of θ, and the AD slope has the '
-     'wrong sign, although AD = finite differences with the structure replayed.', B),
-    ('Cause: not the structure decisions (a structure swap keeps the jump) but quadrature aliasing in the drift '
-     'after B3: the source strip slides across fixed nodes. 2D D3 energy −13 / −11 / −18 keV, 1D −19.4.', B),
-    ('Finer integration (200 x′, 400 s′): smooth, D3 −20.1 / −19.9 / −19.6 keV; AD −8.7·10³ keV/rad = replayed FD '
-     'to 10⁻³, within 18% of the free scan (1D −6.0·10³).', B),
-    ('Lesson: a gradient needs the quadrature resolved on the scale the parameter moves the source. The coarse '
-     'total was off by only 3%.', B),
-], size=14)
+    ('Coarse layout: ⟨ΔE⟩ jumped by up to 8 keV for 0.5% of θ: quadrature aliasing in the drift after B3, the '
+     'source strip sliding across fixed nodes.', B),
+    ('Current recipe (error-based x′ refinement, finer nodes, prehistory; 2e5 particles): the 2D curve is smooth.', B),
+    ('Autodiff is the exact derivative of the frozen-structure map (= replayed finite differences to 2·10⁻³), but '
+     'that slope is 1.8× the curve\'s: as θ changes, the nodes and the refinement follow the beam, and a '
+     'frozen-structure gradient misses that part.', B),
+    ('Next: quadrature nodes that move with the parameters (band edges, continuous causal edge, nodes uniform in '
+     'the retarded position), so autodiff includes their motion.', B),
+], size=13)
 
 # 13 -------------------------------------------------------------------------------- summary
 s = content_slide('Summary and outlook', None, 13)

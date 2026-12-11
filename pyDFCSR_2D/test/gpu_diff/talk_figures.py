@@ -55,29 +55,36 @@ def gpu_times():
 
 
 def theta_scan():
-    # progress_gpu.md 19: coarse 20k chicane at chirp f = 0.25
-    d = [-2, -1, -0.5, 0, 0.5, 1, 2]
-    e2 = [-215.16, -221.19, -218.40, -217.16, -217.34, -225.70, -230.27]
-    e1d = {-2: -216.643, 0: -222.340, 2: -228.140}
+    # 2D: the current recipe (2dRp, 2e5 particles), free-structure scan at chirp x 0.25
+    # (chicane_recipe_scan.json, 2026-12-11); 1D: CSR1DDiff on the same lattice, chirp and beam
+    # (chicane_chirp_scan.txt and the D3 check of progress_gpu.md 23); autodiff: the fine-integration
+    # setup of progress_gpu.md 23 (20k particles), its slope drawn through the recipe curve at theta_0
+    import json
     th0 = 0.0483
-    g_ad = 1.78319e4                                   # keV/rad, frozen structure
+    data = json.load(open(os.path.join(os.path.dirname(OUT), 'gpu_diff', 'chicane_recipe_scan.json')))
+    pts = sorted((e['d'] * 100, e['dE']) for e in data if e['mode'] == 'free' and abs(e['f'] - 0.25) < 1e-9)
+    d2, e2 = zip(*pts)
+    d1 = [-2, 0, 0.5, 1, 2]
+    e1 = [-216.643, -222.340, -223.780, -225.226, -228.140]
+    ge = [e for e in data if e['mode'] == 'grad' and abs(e['f'] - 0.25) < 1e-9 and e['d'] == 0.0][-1]
+    g_ad, g_rp = ge['grad'], ge['replay_fd']            # the same run: autodiff and replayed FD
+    i0 = d2.index(0.0)
+    fd = (e2[i0 + 1] - e2[i0 - 1]) / ((d2[i0 + 1] - d2[i0 - 1]) / 100 * th0)
     fig, a = plt.subplots(figsize=(8.6, 5.4))
-    a.plot(d, e2, 'o-', color=B, lw=2, ms=8, mec='white', mew=2, label='2D coarse, each run its own structure')
-    xs = [-0.6, 0.6]
-    a.plot(xs, [e2[3] + g_ad * th0 * x / 100 for x in xs], color=O, lw=2.5,
-           label='2D coarse, autodiff at θ₀')
-    a.plot(list(e1d), list(e1d.values()), 's--', color=A, ms=7, label='1D model')
-    # progress_gpu.md 23: the same with finer integration (200 x' nodes, 400 s' columns)
-    df_ = [-0.5, 0, 0.5, 1]
-    ef_ = [-222.1177, -223.9899, -225.6714, -227.2236]
-    a.plot(df_, ef_, 'o-', color='#A4001D', lw=2, ms=7, mec='white', mew=1.5, label='2D, finer integration')
-    a.plot(xs, [ef_[1] - 8.71947e3 * th0 * x / 100 for x in xs], color='#A4001D', lw=1.5, ls=':',
-           label='2D autodiff, finer integration')
+    a.plot(d2, e2, 'o-', color=B, lw=2.2, ms=8, mec='white', mew=1.5, label='2D, current recipe: each run its own structure')
+    a.plot(d1, e1, 's--', color=A, lw=2, ms=7, label='1D model')
+    xs = np.array([-1.2, 1.2])
+    a.plot(xs, e2[i0] + g_ad * th0 * xs / 100, color='#A4001D', lw=3, label='2D autodiff at θ₀, structure frozen (same run)')
+    a.plot([0], [e2[i0]], 'o', color='#A4001D', ms=10, mec='white', mew=2)
+    a.text(0.03, 0.05, f'slope of the 2D curve (±0.5%): {fd:.3e} keV/rad\n'
+           f'autodiff, frozen structure: {g_ad:.3e} ({g_ad / fd:.2f}×)\n'
+           f'replayed-structure finite difference: {g_rp:.3e}\n1D slope: {(e1[4] - e1[0]) / (0.04 * th0):.3e} keV/rad',
+           transform=a.transAxes, fontsize=10.5, va='bottom')
     a.set_xlabel('change of the bend angle θ [%]')
     a.set_ylabel('⟨ΔE⟩ [keV]')
     a.grid(color=GRID)
-    a.legend(fontsize=10.5, loc='upper center', bbox_to_anchor=(0.5, -0.17), ncol=2)
-    a.set_title('Chicane at f = 0.25: coarse vs resolved quadrature')
+    a.legend(fontsize=10.5, loc='upper right')
+    a.set_title('Chicane, chirp × 0.25: frozen-structure slope vs the curve')
     fig.tight_layout()
     fig.savefig(os.path.join(OUT, 'talk_theta_scan.png'), dpi=200)
     plt.close(fig)

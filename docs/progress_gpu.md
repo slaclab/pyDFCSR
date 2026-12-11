@@ -1240,3 +1240,58 @@ profiler keeps every event). **OPEN.**
 Tests: `test_take_gradient_matches_indexing` (tiny to large tables, heavy duplication, repeated
 backward passes bit-identical) and the torch backend, differentiable and beam-parameter suites pass
 (24).
+
+## 25. The chicane θ scan with the current recipe; the lookup as a custom operator (2026-12-11)
+
+**The lookup as a custom operator.** §24 kept `take` out of `torch.compile` in gradient mode,
+which broke the fused integrand into eager pieces. `take` is now a registered custom operator,
+`pydfcsr::take`, whose backward is a second one, `pydfcsr::take_backward` (the embedding scatter).
+Inductor treats both as opaque: it neither decomposes them into `index_put` nor breaks the graph
+around them. A compiled lookup with its backward: 1.74 ms (60–76 ms decomposed, 3.5 ms eager); same
+gradient as eager; `gradcheck` passes.
+
+**The scan** (`test/gpu_diff/chicane_recipe_scan.py`, `chicane_recipe_figure.py`; results in
+`benchmark_results/gpu_diff/chicane_recipe_scan.json`). The benchmark chicane with the current
+reference recipe of run `2dRp`:
+- peak frame, z smoothing capped at 0.1 FWHM, charge mesh 12 × 40;
+- `near_adapt` with the error-based x′ refinement everywhere, 100 x′ nodes;
+- 20 m prehistory.
+
+2e5 particles, the initial shear scaled by f, θ on all four bends; GPU, compiled, bands and deposit
+on the device. Free-structure forward runs took 87–121 s.
+
+| θ change | −2% | −1.5% | −1% | −0.5% | 0 | +0.5% | +1% | +1.5% | +2% |
+|---|---|---|---|---|---|---|---|---|---|
+| f = 0.25: ⟨ΔE⟩ [keV] | −227.40 | −229.64 | −231.80 | −233.91 | −236.12 | −238.18 | −240.20 | −242.12 | −244.19 |
+| f = 1: ⟨ΔE⟩ [keV] | −1965.2 | −2122.6 | −2305.9 | −2519.4 | −2774.4 | −3084.6 | −3465.6 | −3953.4 | −4593.8 |
+
+Both curves are smooth. The jumps of the coarse setup (§23) are gone with the current recipe.
+
+The central slopes (±0.5%) are −8.85e3 keV/rad (f = 0.25) and −1.17e6 keV/rad (f = 1). The coarse
+setup gave −3.5e6 keV/rad at f = 1, so the "4.5× 1D/2D gradient gap" of §13 was largely the coarse
+setup.
+
+**The gradient, f = 0.25, θ₀** (segment checkpointing, k = 22; 1603 s; peak GPU memory 16.8 GB):
+
+| d⟨ΔE⟩/dθ [keV/rad] | value |
+|---|---|
+| slope of the free-structure curve (±0.5%) | −8.85e3 |
+| autodiff, structure frozen | −1.587e4 |
+| central differences, structure replayed (θ ± 1e-4) | −1.584e4 |
+| 1D | −5.95e3 |
+
+Autodiff is the exact derivative of the frozen-structure map: it agrees with the replayed finite
+differences to 2e-3. But that slope is **1.79×** the slope of the actual curve. With the current
+recipe, the structure that follows the beam as θ changes contributes most of the derivative, and
+freezing it drops that part. In the fine-integration setup of §23 the two differed by 18%.
+
+The f = 1 gradient ran out of the 32 GB.
+
+**A correction.** Slide 14 first showed the §23 autodiff slope (−8.72e3, fine-integration setup)
+drawn on this recipe curve, where it agreed with the scan to 1.4%. That compared quantities from two
+different setups. The same-run tangent replaced it.
+
+**Two problems are open:**
+1. Gradient runs with the recipe are slow (27 min for one point, against ~2 min for a forward run)
+   and memory-heavy.
+2. The frozen-structure slope is not the slope of the curve.
