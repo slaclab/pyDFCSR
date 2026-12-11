@@ -1,0 +1,5 @@
+  [rms           f=0.25] <dE>(theta0) =  -237.785 keV; frozen slope -1.1681e+04, free slope -7.7823e+03 keV/rad; frozen/free = 1.501  (395 s)
+  [uniform_mesh  f=0.25] <dE>(theta0) =  -235.303 keV; frozen slope -1.5435e+04, free slope -8.6931e+03 keV/rad; frozen/free = 1.776  (351 s)
+  [no_xrefine    f=0.25] <dE>(theta0) =  -227.043 keV; frozen slope -3.9342e+05, free slope -7.3077e+03 keV/rad; frozen/free = 53.836  (274 s)
+  [no_near_adapt f=0.25] <dE>(theta0) =  -227.069 keV; frozen slope -3.9181e+05, free slope -7.6741e+03 keV/rad; frozen/free = 51.056  (243 s)
+  [no_prehistory f=0.25] <dE>(theta0) =  -227.112 keV; frozen slope -1.3403e+04, free slope -8.2054e+03 keV/rad; frozen/free = 1.633  (368 s)

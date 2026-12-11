@@ -1295,3 +1295,46 @@ different setups. The same-run tangent replaced it.
 1. Gradient runs with the recipe are slow (27 min for one point, against ~2 min for a forward run)
    and memory-heavy.
 2. The frozen-structure slope is not the slope of the curve.
+
+**Addendum: what makes the frozen slope differ from the curve's** (`test/gpu_diff/chicane_structure_attrib.py`;
+chirp × 0.25, 2e5 particles). For each variant the frozen slope is from central differences with the
+structure replayed (θ ± 1e-4; equal to autodiff to 2e-3, as above), so no backward pass is needed. The
+free slope is from free runs at θ(1 ± 0.5%).
+
+| recipe variant | ⟨ΔE⟩ at θ₀ [keV] | frozen slope [keV/rad] | free slope [keV/rad] | frozen / free |
+|---|---|---|---|---|
+| full recipe | −236.12 | −1.58e4 | −8.85e3 | 1.79 |
+| rms frame instead of peak | −237.79 | −1.17e4 | −7.78e3 | 1.50 |
+| uniform mesh instead of charge mesh | −235.30 | −1.54e4 | −8.69e3 | 1.78 |
+| no prehistory | −227.11 | −1.34e4 | −8.21e3 | 1.63 |
+| no x′ refinement (adaptive near s′ nodes kept) | −227.04 | −3.93e5 | −7.31e3 | 54 |
+| no adaptive near nodes (refinement off too) | −227.07 | −3.92e5 | −7.67e3 | 51 |
+| §23: fine integration (200 x′, 400 s′), coarse deposit, 20k | −223.99 | −8.73e3 | −7.36e3 | 1.18 |
+
+**Mechanism.** The gap is the derivative of the quadrature error of a frozen x′ layout. In a free run
+the x′ bands are re-solved for the current beam, so the nodes follow the retarded beam: the
+quadrature error is small and changes slowly with θ. A frozen run keeps the θ₀ bands and nodes, and
+the retarded beam slides across them. The frozen map's derivative then includes the derivative of
+the quadrature error, roughly (error amplitude / node spacing) × (how fast the beam moves across the
+nodes). Its size depends on the resolution of the integrand relative to the x′ node spacing:
+- recipe without refinement, a sharp 300 × 300 deposit on 100 x′ nodes: 54×;
+- recipe with the error-based refinement, which shrinks the error and so its derivative: 1.79×;
+- the §23 setup, a smooth 100 × 150 deposit on 200 x′ nodes: 1.18×.
+
+The pieces of structure that follow the beam are second-order here:
+- the peak frame's window and smoothing cap: 1.79 → 1.50 when removed;
+- the charge mesh: no change;
+- the adaptive near s′ nodes: no change;
+- the prehistory: a control.
+
+**The "coincidence".** Slide 14's first version put the §23 frozen slope (−8.73e3) on the recipe
+curve (−8.85e3), 1.4% apart. It is not a structural agreement. A frozen slope approaches the true
+slope only as the x′ layout resolves the integrand. The §23 setup's smooth deposit on fine nodes put
+its frozen slope within 18% of its own curve, and its curve's slope happens to be within 20% of the
+recipe's (different deposit, frame and prehistory). The 1.4% is the combination of those two
+differences, with opposite signs.
+
+**Consequence for the fix.** The frozen part to make differentiable is the x′ band edges: recompute
+them in torch from the current retarded frame, and freeze only the node counts, fractions and
+refinement choices. Then the nodes move with the beam, the frozen map's quadrature error no longer
+slides, and autodiff should approach the free slope at the recipe's resolution.
