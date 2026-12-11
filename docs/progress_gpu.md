@@ -949,7 +949,7 @@ history thinning or the frame). Which one has not been identified yet.
 sensitivity is large compared with the structural jumps. At f = 1 the slope is 200× larger
 than these steps; at f = 0.25 it is not. Before using 2D gradients for optimisation in a weakly
 sensitive regime, the structure jumps have to be made small (finer settings) or removed (smooth
-structure decisions). **OPEN:** identify the jumping decision by comparing the recorded structures
+structure decisions). **OPEN (answered in §23: quadrature aliasing in the D3 drift, not structure):** identify the jumping decision by comparing the recorded structures
 of neighbouring θ runs.
 
 ## 20. The thin-beam "deficit" is physics: an expanding beam's ρ·div v (2026-11-30)

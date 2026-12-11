@@ -61,17 +61,23 @@ def theta_scan():
     e1d = {-2: -216.643, 0: -222.340, 2: -228.140}
     th0 = 0.0483
     g_ad = 1.78319e4                                   # keV/rad, frozen structure
-    fig, a = plt.subplots(figsize=(8.6, 4.2))
-    a.plot(d, e2, 'o-', color=B, lw=2, ms=8, mec='white', mew=2, label='2D, each run decides its own structure')
+    fig, a = plt.subplots(figsize=(8.6, 5.4))
+    a.plot(d, e2, 'o-', color=B, lw=2, ms=8, mec='white', mew=2, label='2D coarse, each run its own structure')
     xs = [-0.6, 0.6]
     a.plot(xs, [e2[3] + g_ad * th0 * x / 100 for x in xs], color=O, lw=2.5,
-           label='2D autodiff at θ₀ (exact for the frozen structure)')
+           label='2D coarse, autodiff at θ₀')
     a.plot(list(e1d), list(e1d.values()), 's--', color=A, ms=7, label='1D model')
+    # progress_gpu.md 23: the same with finer integration (200 x' nodes, 400 s' columns)
+    df_ = [-0.5, 0, 0.5, 1]
+    ef_ = [-222.1177, -223.9899, -225.6714, -227.2236]
+    a.plot(df_, ef_, 'o-', color='#A4001D', lw=2, ms=7, mec='white', mew=1.5, label='2D, finer integration')
+    a.plot(xs, [ef_[1] - 8.71947e3 * th0 * x / 100 for x in xs], color='#A4001D', lw=1.5, ls=':',
+           label='2D autodiff, finer integration')
     a.set_xlabel('change of the bend angle θ [%]')
     a.set_ylabel('⟨ΔE⟩ [keV]')
     a.grid(color=GRID)
-    a.legend(fontsize=11, loc='lower left')
-    a.set_title('Coarse chicane, weak sensitivity: gradient vs structure')
+    a.legend(fontsize=10.5, loc='upper center', bbox_to_anchor=(0.5, -0.17), ncol=2)
+    a.set_title('Chicane at f = 0.25: coarse vs resolved quadrature')
     fig.tight_layout()
     fig.savefig(os.path.join(OUT, 'talk_theta_scan.png'), dpi=200)
     plt.close(fig)
