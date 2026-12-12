@@ -31,6 +31,12 @@ VARIANTS = {
     'no_xrefine': {'CSR_integration': {'near_adapt_x': False}},
     'no_near_adapt': {'CSR_integration': {'near_adapt': False, 'near_adapt_x': False}},
     'no_prehistory': {'CSR_integration': {'prehistory': 0.0}},
+    'no_near_adapt_x400': {'CSR_integration': {'near_adapt': False, 'near_adapt_x': False, 'xbins': 400}},
+    'recipe_x400_nearfine': {'CSR_integration': {'xbins': 400, 'near_cell': 0.0625, 'near_grade': 0.025}},
+    'recipe_x800': {'CSR_integration': {'xbins': 800}},
+    'recipe_x400': {'CSR_integration': {'xbins': 400}},
+    'no_xrefine_x400': {'CSR_integration': {'near_adapt_x': False, 'xbins': 400}},
+    'no_xrefine_dc_fine': {'CSR_integration': {'near_adapt_x': False, 'drift_causal_grade': 0.001}},
 }
 
 
@@ -61,6 +67,17 @@ def main():
             rec = d0.record
             del d0
             h = 1e-4
+            if '--reband' in sys.argv:
+                # replay with the band edges re-solved for the current beam (progress_gpu.md 26)
+                os.environ['PYDFCSR_REBAND'] = '1'
+                e00 = S.run_free(CSR2DDiff, f, c0, E0, th, structure=rec)[0]
+                ep = S.run_free(CSR2DDiff, f, c0, E0, th * (1 + h), structure=rec)[0]
+                em = S.run_free(CSR2DDiff, f, c0, E0, th * (1 - h), structure=rec)[0]
+                os.environ.pop('PYDFCSR_REBAND')
+                reb = (ep - em) / (2 * h * th)
+                log(f'  [{name:13s} f={F:g}] rebanded replay: <dE>(theta0) {e00:.4f} (free {e0:.4f}), slope {reb:+.4e} keV/rad '
+                    f'({time.time() - t0:.0f} s)')
+                continue
             ep = S.run_free(CSR2DDiff, f, c0, E0, th * (1 + h), structure=rec)[0]
             em = S.run_free(CSR2DDiff, f, c0, E0, th * (1 - h), structure=rec)[0]
             frozen = (ep - em) / (2 * h * th)

@@ -1338,3 +1338,93 @@ differences, with opposite signs.
 them in torch from the current retarded frame, and freeze only the node counts, fractions and
 refinement choices. Then the nodes move with the beam, the frozen map's quadrature error no longer
 slides, and autodiff should approach the free slope at the recipe's resolution.
+
+## 26. Where the frozen-structure slope goes wrong: x′ resolution in the drift after B3, then band edges (2026-12-11)
+
+**Question.** §25 found autodiff (= the frozen-structure slope) 1.79× the slope of the free-structure
+curve at chirp × 0.25 with the recipe, and 54× without the x′ refinement. Which frozen piece of the
+layout causes it, and does making it move with the beam close the gap?
+
+**Mechanism, in short.** A replay keeps every node where it was at θ₀. Where an integrand has
+structure the nodes do not resolve, and that structure moves when θ changes, the quadrature error at
+fixed nodes changes quickly with θ even though the converged integral does not. A free run places
+new nodes for every θ, so its error does not track θ that way. The excess frozen slope is the θ-derivative of
+that error. It sits almost entirely in one place: observers in the 5 m drift after B3 looking back at
+the beam in B2 through the oblique band, columns whose x′ integrand 100 nodes do not resolve. More x′
+nodes remove it. What is left after that (about 20%) is a real θ-dependence of quantities the replay holds fixed. The
+band edges are one: they cut the integrand off where it is not zero, and re-solving them for the
+current beam recovers about two thirds of it.
+
+**Tools (experimental, off by default; torch_backend/evaluate.py).**
+- `PYDFCSR_REBAND=1`: in a replay, re-solve each column's x′ band edges for the current beam
+  (`TorchWake._reband`), keeping the column set, node counts, fractions and refinement choices. At θ₀ it
+  reproduces the free run exactly (−236.1213 keV; −227.0434 without refinement).
+- `PYDFCSR_SPLIT=1`: per compute call, the mesh sum of dE split into far / near / extra regions
+  (previous bend, straight, drift-causal) / polar patch (`evaluate.SPLIT_LOG`).
+- `PYDFCSR_DUMP_AT=<t>`, `PYDFCSR_DUMP_FILE`: per-column contributions of one kick.
+- Scripts in test/gpu_diff: `chicane_slope_by_kick.py` (per-element slope), `chicane_slope_by_region.py`
+  (per-element and per-region), `chicane_column_dump.py` (one kick, per column), `chicane_free_fd.py`
+  (free slope for smaller steps); `chicane_structure_attrib.py --reband` and new variants. Results in
+  benchmark_results/gpu_diff/chicane_structure_attrib.txt, chicane_slope_by_{kick,region}_*.{txt,json}.
+
+**1. Re-solving the band edges at 100 x′ nodes closes only part of the gap** (chirp × 0.25, keV/rad):
+
+| recipe variant | frozen | band edges re-solved | free |
+|---|---|---|---|
+| recipe (100 x′, refinement) | −1.58e4 | −1.27e4 | −8.85e3 |
+| no x′ refinement | −3.93e5 | −2.14e5 | −7.31e3 |
+
+**2. Where along the lattice** (no refinement, rebanded replay vs free, contribution to d⟨ΔE⟩/dθ):
+B1 −150 / −150, D1 −1263 / −1460, B2 −1928 / −1602, D2 −7.0e3 / −344, B3 −4.0e3 / −2.3e3,
+**D3 −1.96e5 / +2.7e3**, B4 +1.9e3 / −411, Df −6.3e3 / −3.7e3. D3 (the drift after B3) carries 91%;
+the error builds up from just after B3's exit and is 1–2e4 per kick over 8–12 m. D1, the drift after B1,
+is fine.
+
+**3. Which region** (same runs, mesh sum of dE per region, MeV/m/rad, replay / free): in D3 the extra
+regions (here the drift-causal region, sources before B3's entrance) give −3.10e5 / +5.1e3 and the far region
+−6.7e4 / −8.1e3; near region and patch agree. Refining the drift-causal s′ grading 5× (0.005 → 0.001)
+changes nothing (−3.108e5), so it is not s′ resolution.
+
+**4. Which columns** (one D3 kick, s = 10.47 m, per-column dump): the extra region's slope (−4.5e4 on a
+value of −3.05) is spread over all its columns (the top 1% carry 4%), all of the same sign, with
+the band edges essentially unmoved. It is a smooth derivative, not a jump: h = 1e-5 gives the same slope
+as 1e-4. With 400 uniform x′ nodes the same kick gives:
+
+| region | 100 x′: value / slope | 400 x′: value / slope |
+|---|---|---|
+| extra | −3.05 / −4.5e4 | −2.87 / −2.8e2 |
+| far | −0.71 / −2.3e3 | −0.70 / −89 |
+
+The value moves 6%: 100 nodes were not converged in these columns. The B2 sources' x′ integrand has
+structure that slides *inside* the band as θ changes, so moving the band edges alone cannot follow it.
+
+**5. The full recipe vs x′ resolution and the near region** (chirp × 0.25):
+
+| setup | ⟨ΔE⟩(θ₀) [keV] | frozen | re-solved | free (±0.5%) | frozen / free | re-solved / free |
+|---|---|---|---|---|---|---|
+| recipe, 100 x′ | −236.12 | −1.58e4 | −1.27e4 | −8.85e3 | 1.79 | 1.43 |
+| recipe, 400 x′ | −236.07 | −1.05e4 | −9.36e3 | −8.76e3 | 1.20 | 1.07 |
+| recipe, 800 x′ | −236.07 | −1.05e4 | −9.38e3 | −8.76e3 | 1.20 | 1.07 |
+| 400 x′, near cells 4× finer | −236.04 | −1.05e4 | −9.29e3 | −8.75e3 | 1.20 | 1.06 |
+| 400 x′, near_adapt off | −236.01 | −1.14e4 | −1.09e4 | −8.68e3 | 1.32 | 1.26 |
+
+The free result barely moves with resolution (0.02% in ⟨ΔE⟩, 1% in the slope); only its frozen
+derivative does. Beyond 400 x′ nodes and with a finer near region, the ratio plateaus at 1.20 (1.07
+re-solved). A plateau that does not shrink with resolution is not quadrature error: it is a true
+θ-dependence held fixed in the replay. The free slope itself depends on the step a little: −8.76e3
+(±0.5%), −8.88e3 (±0.25%), −8.96e3 (±0.1%). Against the ±0.1% value the re-solved slope is 1.045× and
+the frozen one 1.17×.
+
+**Answer to "is the agreement a coincidence".** The frozen slope = true slope + d(quadrature error
+at fixed nodes)/dθ. A finer setup shrinks the second term, so it lands near the truth. That is why the §23 fine
+setup came close and the 100-node recipe did not: not a coincidence of the physics, but a matter of
+resolution. A coarse layout can have a smooth, accurate value curve and still a wrong frozen derivative.
+
+**Next.**
+- The remaining 4–7% after re-solving the edges: the other outer bounds that truncate a non-zero
+  integrand and depend on θ (the far reach n_fl·L_f with L_f(σz), the causal edge, the near/far bounds
+  s3, s4, the patch radii), the peak-frame window, the charge mesh. Test each by re-solving it in the
+  replay, as for the band edges.
+- Then make the band edges differentiable in torch (they are re-solved in numpy here, so the replay
+  has them but autodiff does not), and pick the gradient recipe: 400 x′ nodes, or a tighter
+  `x_adapt_tol` instead of uniform nodes; 400 x′ costs about 2 min per forward run on the RTX 5000.

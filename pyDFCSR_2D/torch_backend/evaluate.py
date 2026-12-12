@@ -13,6 +13,8 @@ estimates (vectorised over all groups); a group is one (point, region, band).
 """
 import time
 
+import os
+
 import numpy as np
 import torch
 
@@ -77,6 +79,9 @@ def _select_t(group, we, budget):
     return keep
 
 
+SPLIT_LOG = []          # PYDFCSR_SPLIT diagnostic: (t, [far, near, extra, patch]) per compute call
+
+
 class TorchWake:
 
     def __init__(self, sim, device='cpu', chunk=1 << 21, checkpoint=False, compile=False, bands=False):
@@ -124,7 +129,7 @@ class TorchWake:
         ip = sim.integration_params
         t = sim.beam.position
         nx = ip.xbins
-        cols = {k: [] for k in ('pt', 'grp', 'lo', 'w', 'sp', 'ws', 'wc', 'R1', 'R2', 'ki', 'adapt')}
+        cols = {k: [] for k in ('pt', 'grp', 'lo', 'w', 'sp', 'ws', 'wc', 'R1', 'R2', 'ki', 'adapt', 'slot', 'sb', 'reg')}
         patch, vxs = [], []
         g = 0
         if self.bands:
@@ -153,14 +158,14 @@ class TorchWake:
                 vx_all = np.where(Tw >= 1.0, vx_all, Tw * vx_all + (1.0 - Tw) * vb)
             vxs = [float(v) for v in vx_all]
         for i, (s, x, lay) in enumerate(zip(s_arr, x_arr, lays)):
-            for reg in lay['regions']:
+            for kreg, reg in enumerate(lay['regions']):
                 sp = np.asarray(reg['sp'], dtype=float)
                 ws = _trapz_weights(sp)
                 wc = np.abs(ws) if sp.size > 1 else np.ones(sp.size)
                 adapt = bool(reg['adapt_x'] and ip.near_adapt and ip.near_adapt_x)
                 R1, R2, ki = (NO_TAPER if reg['taper'] is None
                               else (reg['taper'][0], reg['taper'][1], float(reg['taper'][2])))
-                for lo, hi in reg['bands']:
+                for slot, (lo, hi) in enumerate(reg['bands']):
                     width = hi - lo
                     alive = width > 0.0
                     m = int(alive.sum())
@@ -170,13 +175,45 @@ class TorchWake:
                         cols['ws'].append(ws[alive]); cols['wc'].append(wc[alive])
                         cols['R1'].append(np.full(m, R1)); cols['R2'].append(np.full(m, R2))
                         cols['ki'].append(np.full(m, ki)); cols['adapt'].append(np.full(m, adapt))
+                        cols['slot'].append(np.full(m, slot)); cols['sb'].append(np.full(m, bool(reg['scale_bands'])))
+                        cols['reg'].append(np.full(m, min(kreg, 2)))
                     g += 1
             if lay['patch'] is not None:
                 patch.append((i, s, x) + tuple(lay['patch']))
         cat = {k: (np.concatenate(v) if v else np.zeros(0)) for k, v in cols.items()}
         cat['pt'] = cat['pt'].astype(np.int64); cat['grp'] = cat['grp'].astype(np.int64)
         cat['adapt'] = cat['adapt'].astype(bool)
+        cat['slot'] = cat['slot'].astype(np.int64); cat['sb'] = cat['sb'].astype(bool)
+        cat['reg'] = cat['reg'].astype(np.int64)
         return cat, g, patch, np.array(vxs), nx
+
+    def _reband(self, cat, s_arr, x_arr):
+        """
+        Experimental (progress_gpu.md 26): the replayed layout's band edges re-solved for the current
+        beam, the column set, node counts, fractions and refinement choices kept. Each column keeps
+        its disjoint band slot; a band that dies gets zero width. Returns a copy of cat.
+        """
+        from .bands_t import BandSolver
+        sim = self.sim
+        cat = dict(cat)
+        n = cat['lo'].size
+        if n == 0:
+            return cat
+        s_c = np.asarray(s_arr)[cat['pt']]
+        x_c = np.asarray(x_arr)[cat['pt']]
+        lo_new, w_new = np.zeros(n), np.zeros(n)
+        solver = BandSolver(sim, self.device)
+        for sb in (False, True):
+            m = cat['sb'] == sb
+            if not m.any():
+                continue
+            bands, _ = solver.solve(s_c[m], x_c[m], self._t_now, cat['sp'][m], n_iter=12, scale_bands=sb)
+            dis = sim._disjoint_bands(bands)
+            lo_s = np.where(cat['slot'][m] == 0, dis[0][0], dis[-1][0])
+            hi_s = np.where(cat['slot'][m] == 0, dis[0][1], dis[-1][1])
+            lo_new[m], w_new[m] = lo_s, np.maximum(hi_s - lo_s, 0.0)
+        cat['lo'], cat['w'] = lo_new, w_new
+        return cat
 
     # ------------------------------------------------------------------ evaluation (torch)
     def _obs(self, s_arr, x_arr, vxs):
@@ -252,6 +289,8 @@ class TorchWake:
             cat, n_grp, patch, vxs, nx = self._layouts(s_arr, x_arr, want_vx=vx_obs is None)
         else:
             cat, n_grp, patch, vxs, nx = layout
+            if os.environ.get('PYDFCSR_REBAND') and 'slot' in cat:
+                cat = self._reband(cat, s_arr, x_arr)
         self.last_layout = (cat, n_grp, patch, vxs, nx)
         if vx_obs is not None:
             vxs = vx_obs
@@ -279,6 +318,17 @@ class TorchWake:
         dE = zero.index_add(0, pt, ws * Tz) if ncol else zero
         xk = zero.index_add(0, pt, ws * Tx) if ncol else zero
         pz, px = self._patch(H, obs_pt, patch, P)
+        if os.environ.get('PYDFCSR_SPLIT') and 'reg' in cat:
+            # diagnostic (progress_gpu.md 26): the mesh sum of dE per region class (far, near, extra, patch)
+            rg = cat['reg']
+            sums = [float(-sim.CSR_scaling * (ws * Tz)[self._t(rg == k, torch.bool)].sum()) for k in (0, 1, 2)]
+            sums.append(float(-sim.CSR_scaling * pz.sum()) if torch.is_tensor(pz) else -sim.CSR_scaling * float(np.sum(pz)))
+            SPLIT_LOG.append((self._t_now, sums))
+            at = os.environ.get('PYDFCSR_DUMP_AT')
+            if at and abs(self._t_now - float(at)) < 5e-3:
+                np.savez(os.environ['PYDFCSR_DUMP_FILE'], t=self._t_now, s=np.asarray(s_arr), x=np.asarray(x_arr),
+                         contrib=(-sim.CSR_scaling * ws * Tz).detach().cpu().numpy(),
+                         **{k: cat[k] for k in ('pt', 'grp', 'lo', 'w', 'sp', 'ws', 'reg', 'slot', 'sb')})
         dE = -sim.CSR_scaling * (dE + pz)
         xk = sim.CSR_scaling * (xk + px)
         out = (dE, xk) if as_tensor else (dE.detach().cpu().numpy(), xk.detach().cpu().numpy())

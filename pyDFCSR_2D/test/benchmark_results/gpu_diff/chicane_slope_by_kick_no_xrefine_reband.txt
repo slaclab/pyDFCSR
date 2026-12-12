@@ -1,0 +1,11 @@
+no_xrefine reband: contribution to d<dE>/dtheta by element [keV/rad]
+  D0  (  1 kicks): replay +0.0000e+00  free +0.0000e+00
+  B1  (  3 kicks): replay -1.4957e+02  free -1.4955e+02
+  D1  ( 23 kicks): replay -1.2630e+03  free -1.4597e+03
+  B2  (  5 kicks): replay -1.9278e+03  free -1.6020e+03
+  D2  (  7 kicks): replay -6.9980e+03  free -3.4376e+02
+  B3  (  6 kicks): replay -4.0121e+03  free -2.3183e+03
+  D3  ( 24 kicks): replay -1.9565e+05  free +2.6826e+03
+  B4  (  5 kicks): replay +1.8903e+03  free -4.1149e+02
+  Df  (  3 kicks): replay -6.2641e+03  free -3.7055e+03
+  total: replay -2.1438e+05  free -7.3077e+03

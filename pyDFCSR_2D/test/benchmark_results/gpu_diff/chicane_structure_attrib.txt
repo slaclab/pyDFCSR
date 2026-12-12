@@ -3,3 +3,15 @@
   [no_xrefine    f=0.25] <dE>(theta0) =  -227.043 keV; frozen slope -3.9342e+05, free slope -7.3077e+03 keV/rad; frozen/free = 53.836  (274 s)
   [no_near_adapt f=0.25] <dE>(theta0) =  -227.069 keV; frozen slope -3.9181e+05, free slope -7.6741e+03 keV/rad; frozen/free = 51.056  (243 s)
   [no_prehistory f=0.25] <dE>(theta0) =  -227.112 keV; frozen slope -1.3403e+04, free slope -8.2054e+03 keV/rad; frozen/free = 1.633  (368 s)
+  [recipe        f=0.25] rebanded replay: <dE>(theta0) -236.1213 (free -236.1213), slope -1.2669e+04 keV/rad (282 s)
+  [no_xrefine    f=0.25] rebanded replay: <dE>(theta0) -227.0434 (free -227.0434), slope -2.1438e+05 keV/rad (191 s)
+  [recipe_x400   f=0.25] <dE>(theta0) =  -236.067 keV; frozen slope -1.0489e+04, free slope -8.7557e+03 keV/rad; frozen/free = 1.198  (598 s)
+  [recipe_x400   f=0.25] rebanded replay: <dE>(theta0) -236.0671 (free -236.0671), slope -9.3618e+03 keV/rad (451 s)
+  [recipe_x800   f=0.25] <dE>(theta0) =  -236.067 keV; frozen slope -1.0525e+04, free slope -8.7553e+03 keV/rad; frozen/free = 1.202  (942 s)
+  [recipe_x800   f=0.25] rebanded replay: <dE>(theta0) -236.0675 (free -236.0675), slope -9.3846e+03 keV/rad (729 s)
+  [no_near_adapt_x400 f=0.25] <dE>(theta0) =  -236.008 keV; frozen slope -1.1418e+04, free slope -8.6793e+03 keV/rad; frozen/free = 1.315  (370 s)
+  [no_near_adapt_x400 f=0.25] rebanded replay: <dE>(theta0) -236.0079 (free -236.0079), slope -1.0943e+04 keV/rad (280 s)
+  [recipe_x400_nearfine f=0.25] <dE>(theta0) =  -236.037 keV; frozen slope -1.0489e+04, free slope -8.7461e+03 keV/rad; frozen/free = 1.199  (708 s)
+  [recipe_x400_nearfine f=0.25] rebanded replay: <dE>(theta0) -236.0371 (free -236.0371), slope -9.2850e+03 keV/rad (538 s)
+  recipe_x400 free slope at +-0.25%: -8.8779e+03 keV/rad
+  recipe_x400 free slope at +-0.10%: -8.9572e+03 keV/rad
