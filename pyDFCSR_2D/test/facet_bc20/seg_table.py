@@ -1,0 +1,29 @@
+"""Segment energies / emittances of BC20 runs on Sergei's beam vs CSR off (nocsr_1M): runs/ and runs_gpu/."""
+import os
+import sys
+
+import numpy as np
+
+import compare_1M as M
+
+GPU = os.path.join(M.RUNS, '..', 'runs_gpu')
+
+
+def main(names):
+    off = np.load(os.path.join(M.RUNS, 'nocsr_1M.npz'))
+    p0c = float(off['p0c'])
+    print(f'{"run":28s} {"->Q2ER":>7s} {"B2RE":>7s} {"drift+wig":>9s} {"B1RE":>7s} {"total":>7s} {"rms dE":>7s} '
+          f'{"eps_nx 1/3":>12s} {"spike sl":>10s} kicks  time')
+    for n in names:
+        path = GPU if os.path.exists(os.path.join(GPU, n + '.npz')) else M.RUNS
+        old, M.RUNS = M.RUNS, path
+        r = M.row(n, off, p0c)
+        M.RUNS = old
+        d = np.load(os.path.join(path, n + '.npz'))
+        print(f'{n:28s} {r["sec"][0]:+7.3f} {r["sec"][1]:+7.3f} {r["sec"][2]:+9.3f} {r["sec"][3]:+7.3f} {r["total"]:+7.3f} '
+              f'{r["rms"]:7.2f} {r["e1"]:6.2f}/{r["e3"]:5.2f} {r["sraw"]:5.1f}/{r["scor"]:4.1f} {int(d["n_kicks"]):4d} '
+              f'{float(d["runtime"]) / 60:5.1f}m')
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

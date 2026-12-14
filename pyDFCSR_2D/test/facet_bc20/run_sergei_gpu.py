@@ -52,6 +52,13 @@ OWN = {
     'pk_ref': (dict(PK, integ=dict(PK['integ'], prehistory=45.0)), 'Nov reference recipe, current code, prehistory 45 m'),
     'pk_ref_pre0': (dict(PK), 'Nov reference recipe, current code, no prehistory'),
 }
+# stage 2: the quantile frame (whole bunch as source) at 300 / 600 / 1200 / 2400 z bins, everything else as
+# pk_ref (x 100 bins, 12 x 40 mesh, the same kicks, prehistory 45 m); the z smoothing scaled with the bins
+# (6.5 per 300) so its physical width is the same, and capped at 0.1 FWHM of the peak near the spike
+PKQ = dict(OWN['pk_ref'][0])
+for _nz in (300, 600, 1200, 2400):
+    OWN[f'q{_nz}'] = (dict(PKQ, dep=dict(PKQ['dep'], frame='quantile', zbins=_nz, smoothing_sigma_z=6.5 * _nz / 300)),
+                      f'pk_ref with the quantile frame, {_nz} z bins')
 # name: (variant, what it tests)
 LADDER = {
     'na2': (entry(), 'nominal'),
