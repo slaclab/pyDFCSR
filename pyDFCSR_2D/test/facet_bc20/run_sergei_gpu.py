@@ -1,0 +1,121 @@
+"""
+BC20 on Sergei's beam (E320_17418, BEGBC20 -> ENDBC20, 1M upsampled from 20k) on the GPU with the current
+algorithm, and a one-knob-at-a-time convergence ladder modelled on Indranil's FACET "na2" study
+(reference/collaborator_file/proposed_setup_summary.pdf) and his LCLS BC2 report (LCLS_CSR_convergence_report.pdf).
+
+    CC=$CONDA_PREFIX/bin/gcc python run_sergei_gpu.py <run> [<run> ...]
+    python run_sergei_gpu.py --list
+
+Nominal 'na2' = Indranil's proposed FACET setup:
+  deposition  quantile frame, 400 x 1200 over +-5 sigma, smoothing 8 / 26 bins (z capped at 0.1 FWHM),
+              curv_zlim 4, frame_margin 0.1
+  wake mesh   charge mesh 40 x 160, x rows on the 0.2% quantiles, z axis on the 0.1% quantiles
+  integration n_fl 1, far_zbins 200, x' 100 + error-based refinement everywhere (tol 1e-3), near_adapt,
+              near_grade 0.025, drift_causal_grade 0.00125, prev_bend_grade 0.00125, prehistory 45 m
+              (the lattice starts at B1LE), reach_straight 40, drift_causal_reach, seam_ratio 2
+  kicks       csr1d placement, kick_tol 0.005, h_max 0.5, 20k pre-pass, kappa_refine 4, h_exit 0.1
+  GPU         torch backend, CUDA, compiled, bands and deposit on the GPU
+Each variant changes one knob (or one consistent group, e.g. grid + smoothing in bins). Output:
+test/benchmark_results/facet_bc20/runs_gpu/<run>.npz (+ statistics/wakes h5), via run_dfcsr_bc20.main.
+"""
+import os
+import sys
+
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import run_dfcsr_bc20 as RD  # noqa: E402
+
+GPU = dict(backend='torch', device='cuda', torch_compile=True, torch_bands=True, torch_deposit=True)
+B1M = 'input/facet_bc20_beam_1000000.txt'
+
+DEP = dict(RD.PIN_2D_DEP, frame='quantile', frame_quantile=0.005, frame_margin=0.1, xbins=400, zbins=1200,
+           smoothing_sigma=8.0, smoothing_sigma_z=26.0, smoothing_res_fwhm=0.1)
+MESH = dict(mesh_mode='charge', xbins=40, zbins=160, xlim=4, zlim=4, mesh_x_quantile=0.002, mesh_z_quantile=0.001)
+INTEG = dict(near_adapt=True, near_adapt_x=True, far_adapt_x=True, far_zbins=200, x_adapt_tol=1e-3,
+             near_grade=0.025, drift_causal_grade=0.00125, prev_bend_grade=0.00125, prehistory=45.0,
+             reach_straight=40.0, drift_causal_reach=True, seam_ratio=2.0)
+SC = dict(RD.KP_REF)
+
+
+def entry(dep=None, mesh=None, integ=None, sc=None, **kw):
+    return dict(cls='2d', transverse=1, beam=B1M, dep=dict(DEP, **(dep or {})), csr=dict(MESH, **(mesh or {})),
+                integ=dict(INTEG, **(integ or {})), sc=dict(SC, **(sc or {})), **kw)
+
+
+# our own study (2026-12-14): stage 1 = the November reference recipe (progress_facet_bc20.md 9n: peak frame,
+# 100 x 300, z smoothing 6.5 bins capped at 0.1 FWHM, charge mesh 12 x 40) on the current code, with and
+# without the 45 m prehistory
+PK = dict(RD.RUNS['dfcsr_2d_peak_1M_ref'])
+OWN = {
+    'pk_ref': (dict(PK, integ=dict(PK['integ'], prehistory=45.0)), 'Nov reference recipe, current code, prehistory 45 m'),
+    'pk_ref_pre0': (dict(PK), 'Nov reference recipe, current code, no prehistory'),
+}
+# name: (variant, what it tests)
+LADDER = {
+    'na2': (entry(), 'nominal'),
+    # deposition
+    'na2_dep800': (entry(dep=dict(xbins=800, zbins=2400, smoothing_sigma=16.0, smoothing_sigma_z=52.0)),
+                   'deposition grid x2, same physical smoothing'),
+    'na2_sx4': (entry(dep=dict(smoothing_sigma=4.0)), 'x smoothing halved (8 -> 4 bins)'),
+    'na2_cap05': (entry(dep=dict(smoothing_res_fwhm=0.05)), 'z smoothing cap 0.1 -> 0.05 FWHM'),
+    'na2_xlim7': (entry(dep=dict(xlim=7, xbins=560)), 'x window 5 -> 7 sigma, same x cell'),
+    'na2_margin4': (entry(dep=dict(frame_margin=0.4)), 'frame margin 0.1 -> 0.4'),
+    'na2_curv5': (entry(dep=dict(curv_zlim=5.0)), 'curvature window 4 -> 5 sigma'),
+    'na2_peak': (entry(dep=dict(frame='peak', peak_halfwidth=3.0, peak_taper=2.0)), 'peak frame instead of quantile'),
+    # wake mesh
+    'na2_mesh80x320': (entry(mesh=dict(xbins=80, zbins=320)), 'wake mesh x2 in both axes'),
+    # integration
+    'na2_xp200': (entry(integ=dict(xbins=200)), "x' nodes 100 -> 200"),
+    'na2_xtol': (entry(integ=dict(x_adapt_tol=2.5e-4)), "x' refinement tolerance 1e-3 -> 2.5e-4"),
+    'na2_far400': (entry(integ=dict(far_zbins=400)), 'far s columns x2'),
+    'na2_near': (entry(integ=dict(near_grade=0.0125, near_cell=0.125)), 'near s cells /2'),
+    'na2_grades': (entry(integ=dict(drift_causal_grade=0.000625, prev_bend_grade=0.000625)),
+                   'drift-causal and previous-bend grades /2'),
+    'na2_fl2': (entry(integ=dict(n_formation_length=2, far_zbins=400)), 'n_fl 1 -> 2 at the same far cell'),
+    'na2_pre90': (entry(integ=dict(prehistory=90.0)), 'prehistory 45 -> 90 m'),
+    # kicks
+    'na2_kick': (entry(sc=dict(kick_tol=0.00125)), 'kick_tol 0.005 -> 0.00125'),
+    'na2_hexit': (entry(sc=dict(kick_h_exit=0.05)), 'kick spacing after bend exits 0.1 -> 0.05 m'),
+    # shot noise: disjoint halves of the 1M beam (charge kept); the 1M beam is upsampled from 20k
+    'na2_halfA': (entry(half1M='A'), 'random 500k half A'),
+    'na2_halfB': (entry(half1M='B'), 'complementary 500k half B'),
+}
+LADDER.update(OWN)
+for k, (v, _) in LADDER.items():
+    RD.RUNS[k] = v
+
+_config = RD.config
+
+
+def config(name):
+    r = RD.RUNS[name]
+    f = _config(name)
+    cfg = yaml.safe_load(open(f))
+    cfg['CSR_computation'].update(GPU)
+    if r.get('half1M'):
+        import numpy as np
+        src = cfg['input_beam']['beamfile']
+        full = np.loadtxt(src)
+        idx = np.sort(np.random.default_rng(0).permutation(full.shape[0])[:full.shape[0] // 2])
+        if r['half1M'] == 'B':
+            idx = np.setdiff1d(np.arange(full.shape[0]), idx)
+        dst = os.path.join(RD.OUT, 'inputs', f'facet_bc20_beam_1M_half{r["half1M"]}.txt')
+        if not os.path.exists(dst):
+            np.savetxt(dst, full[idx])
+        cfg['input_beam']['beamfile'] = dst
+    yaml.safe_dump(cfg, open(f, 'w'), sort_keys=False)
+    return f
+
+
+if __name__ == '__main__':
+    if '--list' in sys.argv:
+        for k, (_, what) in LADDER.items():
+            print(f'{k:16s} {what}')
+        sys.exit()
+    RD.OUT = os.path.join(RD.ROOT, 'test', 'benchmark_results', 'facet_bc20', 'runs_gpu')
+    os.makedirs(os.path.join(RD.OUT, 'inputs'), exist_ok=True)
+    RD.config = config
+    for name in sys.argv[1:]:
+        RD.main(name)
