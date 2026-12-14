@@ -1428,3 +1428,13 @@ resolution. A coarse layout can have a smooth, accurate value curve and still a 
 - Then make the band edges differentiable in torch (they are re-solved in numpy here, so the replay
   has them but autodiff does not), and pick the gradient recipe: 400 x′ nodes, or a tighter
   `x_adapt_tol` instead of uniform nodes; 400 x′ costs about 2 min per forward run on the RTX 5000.
+
+**Paused (2026-12-14), at the user's request, to run BC20 on Sergei's beam.** State when picking it up again:
+- The experimental switches (`PYDFCSR_REBAND`, `PYDFCSR_SPLIT`, `PYDFCSR_DUMP_AT`) are committed in
+  evaluate.py, off by default; nothing in a normal run changes.
+- Open: (1) the remaining 4–7% after re-solving the band edges (candidates listed under Next above);
+  (2) differentiable band edges in torch; (3) the gradient recipe (400 x′ or a tighter `x_adapt_tol`);
+  (4) gradient speed and memory (27 min and 16.8 GB per recipe point at k = 22; f = 1 OOMs);
+  (5) the final figure, free curves with matching autodiff tangents for both chirps.
+- The 50 MB per-column dumps `chicane_column_dump_no_xrefine{,_x400}_10.471.npz` are untracked in
+  benchmark_results/gpu_diff and can be regenerated with chicane_column_dump.py (~8 min each).
