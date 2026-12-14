@@ -1382,3 +1382,64 @@ Inside a bend away from |τ| ≈ 1 (loss beam B1RE 2/3, B2RE mid, §11k) FL 1 �
 FL 1 vs FL 6 mesh means with all regions refined (`b1re_mean_xnodes.py`): 48.38 error-mode −0.9802 / −0.9861 against 1600 uniform −0.9794 / −0.9852; 48.73 −2.9641 / −2.9597 against −2.9636 / −2.9593 (the 0.2–0.6% FL difference is in the reference too: real reach). Time 5–6 s (FL 1) vs 11 s for the old recipe. Made the default; the BC20 recipe and bc20_indranil_recommended.yaml back to `xbins: 100`. The 1.8% F max at B1RE does not improve at tol 3e-4 (not x′). `test_x_adapt_error_converges_and_is_default`.
 
 **Full runs with the new default** (`b176_err_fl1` / `b176_err_fl6`: 100 x′ nodes + `x_adapt: error`, drift_causal_reach, 6 ranks each, the two sharing the machine): total FL 1 −23.834, FL 6 −24.042 MeV (+0.88%, the same −0.17 MeV from the straight before B3LE seen inside B3RE as with 400 nodes; B1RE +0.014). Against the 400-node + density run at FL 1 (`b176_fix_fl1`): −23.834 vs −23.807 MeV (0.11%), every section within 0.015 MeV. **Run time 2.6 h (FL 1) and 3.2 h (FL 6) against 6.0 h and 7.6 h** — 2.3× faster. 1D (b176_1d, 8.5 min): −28.58 MeV. Figures (`plot_indranil.py b176 b176_fix_fl1 b176_err_fl1`): `bc20_indranil/wakes_along_s_b176_err_fl1.png`, `wake_zproj_…`, `wake_maps_long/trans/spike_…`. Along the lattice the new default and the 400-node run coincide in max|W(z)|; 1D peaks 2–3× higher inside the bends (it resolves the µm horn at 20 bins/FWHM; 2D is limited by the horn's x-width, §11c), 2D shows its known transients in the sextupole sections (≈9 MeV/m at 18 m, ≈5 at 29 m, where 1D decays smoothly to 0.2), and 2D falls off faster than 1D in the drifts after B1LE and B1RE. Plot fixes: lattice strip for lower-case/split element names, 1D drawn on its own kicks (its csr1d schedule differs by a few kicks), labels.
+
+## 12. Sergei's beam on the GPU with the current algorithm: own convergence study (2026-12-14)
+
+**Why.** The reference 2D result on Sergei's beam (§9n, −8.03 MeV) predates the November changes
+(drift-causal reach, error-based x′ refinement everywhere, seam ratio, prehistory), and it uses the
+peak frame, which §9h found drops the pedestal's radiation in the drift after B2RE. Indranil's FACET
+"na2" setup (`reference/collaborator_file/proposed_setup_summary.pdf`: quantile frame, 400 × 1200
+deposition, 40 × 160 mesh, finer s′ grades) and his LCLS BC2 report serve as a reference, not as the
+recipe: the study changes one knob at a time from our own §9n recipe.
+
+**Mechanism, in short.** In the bends the field on the spike is local, and the peak frame
+resolves it cheaply. In the drift after B2RE the field on the spike is radiation emitted earlier
+by charge behind it, the 200 µm pedestal holding half the charge; the peak frame drops that
+pedestal as a source, so it underestimates the drift. The quantile frame keeps the pedestal, at the
+price of needing enough z bins over the whole bunch for a 4 µm spike.
+
+**Setup.** `test/facet_bc20/run_sergei_gpu.py` (runs listed by `--list`), `seg_table.py` (table below,
+saved in `benchmark_results/facet_bc20/sergei_convergence.txt`), `run_sergei_gpu.slurm` (Perlmutter:
+up to 4 runs per GPU node, one per A100). The 1M beam upsampled from 20k (§9g), 269 kicks
+(the §9n schedule) for every run. GPU backend (torch, compiled, bands and deposit on the GPU).
+
+**Stage 1: the §9n recipe on the current code** (`pk_ref`: + prehistory 45 m; `pk_ref_pre0`: without),
+RTX 5000 Ada. **Stage 2: the quantile frame at 300–2400 z bins** (`q<N>`: `pk_ref` with `frame: quantile`
+and the z smoothing scaled with the bins, 6.5 per 300, so its physical width is the same; the
+0.1-FWHM cap applies in both frames), NERSC Perlmutter, 4 runs on one A100 node in 23.5 min (premium).
+Indranil's na2 setup on the RTX for comparison.
+
+| run [MeV] | → Q2ER | B2RE | drift + wiggler | B1RE | total | rms ΔE | εnx 1st / 3rd [µm] | spike slice ε [µm] | time |
+|---|---|---|---|---|---|---|---|---|---|
+| §9n reference (old code, peak) | −0.426 | −1.770 | −1.664 | −4.174 | −8.034 | 8.66 | 13.00 / 8.32 | 17.3 / 7.0 | 147 min (6 CPU ranks) |
+| `pk_ref_pre0` (current code, peak) | −0.625 | −1.768 | −1.652 | −4.199 | −8.244 | 8.84 | 13.11 / 8.39 | 17.5 / 7.1 | 25 min (RTX) |
+| `pk_ref` (+ prehistory 45 m) | −0.642 | −1.776 | −1.657 | −4.162 | −8.237 | 8.78 | 13.15 / 8.41 | 17.8 / 7.1 | 25 min (RTX) |
+| `q300` (quantile) | −0.671 | −1.701 | −1.943 | −3.420 | −7.736 | 7.94 | 12.58 / 7.81 | 14.9 / 6.1 | 20 min (A100) |
+| `q600` | −0.671 | −1.728 | −1.993 | −3.856 | −8.249 | 8.83 | 13.62 / 8.47 | 17.7 / 7.2 | 20 min |
+| `q1200` | −0.672 | −1.729 | −1.975 | −4.005 | −8.381 | 9.10 | 13.97 / 8.71 | 18.6 / 7.5 | 20 min |
+| `q2400` | −0.672 | −1.729 | −1.971 | −4.005 | −8.377 | 9.10 | 13.96 / 8.71 | 18.6 / 7.5 | 22 min |
+| Indranil na2 (quantile, 400 × 1200, 40 × 160 mesh, finer grades) | −0.684 | −1.776 | −1.916 | −4.057 | −8.433 | 9.20 | 14.02 / 8.81 | 19.1 / 7.5 | 80 min (RTX) |
+| 1D | −0.537 | −0.820 | −2.252 | −3.700 | −7.308 | 8.79 | 20.88 / 12.13 | 32.6 / 13.2 | |
+
+What it shows:
+- **The code changes since November move → Q2ER by −0.20 MeV** (−0.43 → −0.63); the prehistory itself
+  adds only −0.017 there and 0.007 to the total. Which of the November changes it is (drift-causal reach,
+  error-based refinement, seam ratio) is not separated.
+- **The quantile frame converges in z at 1200 bins:** 1200 vs 2400 differ by 0.05% in the total and
+  0.0% in εnx; 600 is 1.6% off (B1RE −3.86 vs −4.01), 300 is 8% off (B1RE −3.42: the spike is not
+  resolved over the whole-bunch window).
+- **Converged quantile vs peak:** the drift + wiggler is −1.97 vs −1.66 MeV (19% more, the pedestal as
+  a source, as in §9h), B2RE −1.73 vs −1.78 (−2.7%), B1RE −4.01 vs −4.16 (−3.8%), total −8.38 vs −8.24;
+  εnx +6%, spike slice +5%.
+- **Indranil's na2 vs `q1200`** (same frame and z bins; na2 has 4× the x bins at the same physical
+  smoothing, the 40 × 160 mesh, and finer s′ grades): B2RE −1.776 vs −1.729 (+2.7%), drift −1.92 vs
+  −1.98, B1RE −4.06 vs −4.01, total −8.43 vs −8.38. So something among x resolution, mesh and grades
+  moves B2RE by 2.7%: the next stage.
+- A100: one run 20 min with 4 runs sharing a node (3.7 s per kick for `q300`), against 25 min on the RTX
+  alone for `pk_ref`; the 2400-bin run costs only 8% more than the 300-bin one.
+
+**Decision so far:** quantile frame, 1200 z bins. **Next (stage 3, from `q1200`):** x deposition bins
+200 / 400 at the same physical smoothing, x smoothing halved, z cap 0.05, x window 7σ, wake mesh
+12 × 80 / 24 × 80 / 40 × 160; then the integration knobs (x′ tolerance, far and near s′ cells, the
+drift-causal and previous-bend grades, n_fl 2, prehistory 90 m), the kicks (`kick_tol` 0.0025 / 0.00125,
+5 cm after bend exits) and the shot-noise halves.

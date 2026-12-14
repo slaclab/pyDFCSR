@@ -17,6 +17,7 @@ export CC=$CONDA_PREFIX/bin/gcc                      # torch_compile (triton) ne
 export TRITON_CACHE_DIR=$SCRATCH/.triton_cache
 export TORCHINDUCTOR_CACHE_DIR=$SCRATCH/.inductor_cache
 export OMP_NUM_THREADS=8
+export PYTHONUNBUFFERED=1                           # live progress in the logs
 cd "$SLURM_SUBMIT_DIR"
 
 i=0
