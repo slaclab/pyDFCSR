@@ -9,13 +9,27 @@ import compare_1M as M
 GPU = os.path.join(M.RUNS, '..', 'runs_gpu')
 
 
+def half_off(off, h):
+    """CSR off for a 500k half of the 1M beam (run_sergei_gpu half1M): the same particles of nocsr_1M. Without
+    CSR the mean pz is the same at every element exit (checked: spread 0), so exit_mean is the half's own."""
+    n = off['coords_end'].shape[1]
+    idx = np.sort(np.random.default_rng(0).permutation(n)[:n // 2])
+    if h == 'B':
+        idx = np.setdiff1d(np.arange(n), idx)
+    c = off['coords_end'][:, idx]
+    em = np.array(off['exit_mean'])
+    em[:, 5] = c[5].mean()
+    return dict(coords_end=c, exit_mean=em)
+
+
 def main(names):
-    off = np.load(os.path.join(M.RUNS, 'nocsr_1M.npz'))
-    p0c = float(off['p0c'])
+    off1 = np.load(os.path.join(M.RUNS, 'nocsr_1M.npz'))
+    p0c = float(off1['p0c'])
     print(f'{"run":28s} {"->Q2ER":>7s} {"B2RE":>7s} {"drift+wig":>9s} {"B1RE":>7s} {"total":>7s} {"rms dE":>7s} '
           f'{"eps_nx 1/3":>12s} {"spike sl":>10s} kicks  time')
     for n in names:
         path = GPU if os.path.exists(os.path.join(GPU, n + '.npz')) else M.RUNS
+        off = half_off(off1, n[-1]) if '_half' in n else off1
         old, M.RUNS = M.RUNS, path
         r = M.row(n, off, p0c)
         M.RUNS = old

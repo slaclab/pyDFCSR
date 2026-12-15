@@ -97,6 +97,38 @@ OWN.update({
     'm24_kick': (_m24(sc=dict(kick_tol=0.0025)), 'kick_tol 0.005 -> 0.0025'),
     'm24_hexit': (_m24(sc=dict(kick_h_exit=0.05)), 'kick spacing after bend exits 0.1 -> 0.05 m'),
 })
+# stage 3c: x window 11 sigma, 2.5 cm kicks after bend exits, the x cell vs the x smoothing (200 bins at 1 and
+# 2 bins), and the shot noise: disjoint 500k halves at the base smoothing and at 0.5 bin
+OWN.update({
+    'm24_xlim11': (_m24(dep=dict(xlim=11, xbins=220)), 'x window 5 -> 11 sigma, same cell'),
+    'm24_hexit025': (_m24(sc=dict(kick_h_exit=0.025)), 'kick spacing after bend exits 0.1 -> 0.025 m'),
+    'm24_x200sx2': (_m24(dep=dict(xbins=200, smoothing_sigma=2.0)), '200 x bins, smoothing 2 bins (= 1 bin of 100)'),
+    'm24_x200sx1': (_m24(dep=dict(xbins=200, smoothing_sigma=1.0)), '200 x bins, smoothing 1 bin (= 0.5 bin of 100)'),
+    'm24_halfA': (dict(_m24(), half1M='A'), 'random 500k half A'),
+    'm24_halfB': (dict(_m24(), half1M='B'), 'complementary 500k half B'),
+    'm24_sx05_halfA': (dict(_m24(dep=dict(smoothing_sigma=0.5)), half1M='A'), 'x smoothing 0.5 bin, half A'),
+    'm24_sx05_halfB': (dict(_m24(dep=dict(smoothing_sigma=0.5)), half1M='B'), 'x smoothing 0.5 bin, half B'),
+})
+# stage 3d: the combined candidate C (quantile, 1200 z bins, 24 x 80 mesh, x smoothing 0.1 sigma, z cap 0.025,
+# x window 11 sigma at the same cell, kick_tol 0.005, kick_h_exit 0.05) and one-knob checks around it
+C = _m24(dep=dict(smoothing_sigma=1.0, smoothing_res_fwhm=0.025, xlim=11, xbins=220), sc=dict(kick_h_exit=0.05))
+
+
+def _c(dep=None, csr=None, integ=None, sc=None, **kw):
+    return dict(C, dep=dict(C['dep'], **(dep or {})), csr=dict(C['csr'], **(csr or {})),
+                integ=dict(C['integ'], **(integ or {})), sc=dict(C['sc'], **(sc or {})), **kw)
+
+
+OWN.update({
+    'C': (_c(), 'combined candidate'),
+    'C_xlim15': (_c(dep=dict(xlim=15, xbins=300)), 'C, x window 15 sigma'),
+    'C_hexit025': (_c(sc=dict(kick_h_exit=0.025)), 'C, 2.5 cm kicks after bend exits'),
+    'C_halfA': (_c(half1M='A'), 'C, 500k half A'),
+    'C_halfB': (_c(half1M='B'), 'C, 500k half B'),
+    'C_m40x160': (_c(csr=dict(xbins=40, zbins=160)), 'C, wake mesh 40 x 160'),
+    'C_cap0125': (_c(dep=dict(smoothing_res_fwhm=0.0125)), 'C, z cap 0.0125'),
+    'C_sx05': (_c(dep=dict(smoothing_sigma=0.5)), 'C, x smoothing 0.05 sigma'),
+})
 # name: (variant, what it tests)
 LADDER = {
     'na2': (entry(), 'nominal'),

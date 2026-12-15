@@ -1502,3 +1502,35 @@ one-node allocations started within seconds, 4 runs per node, 20–26 min per ru
 
 **Next (stage 3c):** x window 11σ, kick_h_exit 2.5 cm, x smoothing 1 bin on 200 x bins, the two 500k halves at
 0.5-bin smoothing; then all converged values together.
+
+**Stage 3c: x window to 11σ, kicks after bend exits to 2.5 cm, cell vs smoothing, shot noise** (2026-12-15,
+two interactive nodes, 22–32 min per run). From `q1200_m24x80`:
+
+| run [MeV, µm] | → Q2ER | B2RE | drift + wiggler | B1RE | total | εnx (1st / 3rd) |
+|---|---|---|---|---|---|---|
+| base (x window 5σ) | −0.682 | −1.762 | −1.947 | −4.052 | −8.442 | 14.10 / 8.83 |
+| x window 7σ / 9σ / 11σ | −0.726 / −0.735 / −0.733 | −1.800 / −1.837 / −1.863 | −1.886 / −1.874 / −1.878 | −4.063 / −4.065 / −4.068 | −8.476 / −8.511 / −8.542 | 14.15 / 14.16 / 14.16 |
+| kicks after bend exits 5 / 2.5 cm (292 / 330 kicks) | −0.675 / −0.647 | −1.772 / −1.770 | −2.022 / −1.992 | −4.049 / −4.041 | −8.518 / −8.450 | 14.11 / 14.00 |
+| x smoothing 0.1σ: 1 bin of 100 / 2 bins of 200 | −0.683 / −0.679 | −1.804 / −1.813 | −1.907 / −1.880 | −4.082 / −4.081 | −8.476 / −8.453 | 13.90 / 13.77 |
+| x smoothing 0.05σ: 0.5 bin of 100 / 1 bin of 200 | −0.684 / −0.679 | −1.810 / −1.815 | −1.962 / −1.936 | −4.100 / −4.111 | −8.557 / −8.541 | 14.06 / 13.85 |
+| 500k halves A / B (base smoothing) | −0.678 / −0.682 | −1.756 / −1.771 | −1.989 / −1.982 | −4.031 / −4.072 | −8.455 / −8.508 | 14.00 / 14.12 |
+| 500k halves A / B (0.05σ) | −0.678 / −0.681 | −1.805 / −1.820 | −1.992 / −1.991 | −4.077 / −4.125 | −8.553 / −8.617 | 13.92 / 13.97 |
+
+(A half is compared with the same particles of the CSR-off run; without CSR the mean energy is the same at
+every element exit, checked.)
+
+- **Shot noise:** the halves agree to 0.4–1% per segment, 0.6–0.7% in the total and 0.9% in εnx. Both
+  halves lose ~2% more in the drift than the 1M run, at both smoothings: the drift value depends on N at
+  that level. The halves are not independent physical samples (the 1M beam is upsampled from 20k).
+- **x smoothing:** B2RE converged at 0.1σ (0.05σ: +0.3–0.5%; the cell at the same physical width: ≤ 0.5%).
+  The drift scatters −1.88 … −1.96 without a trend, at the level of the N-dependence: noise, not bias.
+- **Kicks after bend exits:** converged at 5 cm to ~1.5% (5 → 2.5 cm not monotonic).
+- **x window: B2RE does not converge** (+2.2%, +2.1%, +1.4% per step to 11σ); → Q2ER is converged at 9σ.
+  The mean-energy record along s shows that the 9σ vs 11σ difference arises only in the second half of B2RE
+  and just after it (38.2–40 m, −0.04 MeV), where the spike forms: the compressing, tilted beam has ξ tails
+  beyond 9–11σξ that still act as sources. 15σ in stage 3d; if it does not plateau, the cause is another
+  one (the frame's σξ normalization, the u taper) and needs a direct look.
+
+**Stage 3d (running):** the combined candidate C = quantile, 1200 z bins, 24 × 80 mesh, x smoothing 0.1σ,
+z cap 0.025, x window 11σ at 220 bins, kick_tol 0.005, kick_h_exit 0.05 m; and C with x window 15σ,
+2.5 cm exit kicks, 40 × 160 mesh, cap 0.0125, x smoothing 0.05σ, and the two 500k halves.
