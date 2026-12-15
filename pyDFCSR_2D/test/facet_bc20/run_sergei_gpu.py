@@ -59,6 +59,25 @@ PKQ = dict(OWN['pk_ref'][0])
 for _nz in (300, 600, 1200, 2400):
     OWN[f'q{_nz}'] = (dict(PKQ, dep=dict(PKQ['dep'], frame='quantile', zbins=_nz, smoothing_sigma_z=6.5 * _nz / 300)),
                       f'pk_ref with the quantile frame, {_nz} z bins')
+# stage 3 (progress_facet_bc20.md 12): from q1200, deposition in x and the wake mesh, one knob per run
+Q12 = OWN['q1200'][0]
+
+
+def _q12(dep=None, csr=None, integ=None, sc=None):
+    return dict(Q12, dep=dict(Q12['dep'], **(dep or {})), csr=dict(Q12['csr'], **(csr or {})),
+                integ=dict(Q12['integ'], **(integ or {})), sc=dict(Q12['sc'], **(sc or {})))
+
+
+OWN.update({
+    'q1200_x200': (_q12(dep=dict(xbins=200, smoothing_sigma=4.0)), 'x bins 100 -> 200, same physical smoothing'),
+    'q1200_x400': (_q12(dep=dict(xbins=400, smoothing_sigma=8.0)), 'x bins 100 -> 400, same physical smoothing'),
+    'q1200_sx1': (_q12(dep=dict(smoothing_sigma=1.0)), 'x smoothing halved (2 -> 1 bin of 100)'),
+    'q1200_cap05': (_q12(dep=dict(smoothing_res_fwhm=0.05)), 'z smoothing cap 0.1 -> 0.05 FWHM'),
+    'q1200_xlim7': (_q12(dep=dict(xlim=7, xbins=140)), 'x window 5 -> 7 sigma, same x cell'),
+    'q1200_m12x80': (_q12(csr=dict(zbins=80)), 'wake mesh 12 x 40 -> 12 x 80'),
+    'q1200_m24x80': (_q12(csr=dict(xbins=24, zbins=80)), 'wake mesh 12 x 40 -> 24 x 80'),
+    'q1200_m40x160': (_q12(csr=dict(xbins=40, zbins=160)), 'wake mesh 12 x 40 -> 40 x 160'),
+})
 # name: (variant, what it tests)
 LADDER = {
     'na2': (entry(), 'nominal'),

@@ -1443,3 +1443,34 @@ What it shows:
 12 × 80 / 24 × 80 / 40 × 160; then the integration knobs (x′ tolerance, far and near s′ cells, the
 drift-causal and previous-bend grades, n_fl 2, prehistory 90 m), the kicks (`kick_tol` 0.0025 / 0.00125,
 5 cm after bend exits) and the shot-noise halves.
+
+**Stage 3: deposition in x and the wake mesh, one knob from `q1200`** (Perlmutter, `qos interactive`: two
+one-node allocations started within seconds, 4 runs per node, 20–26 min per run, 46.5 min for the
+40 × 160 mesh). Changes relative to `q1200` (+ = more loss / larger emittance):
+
+| change from `q1200` | → Q2ER | B2RE | drift + wiggler | B1RE | total | εnx (1st) | spike slice ε |
+|---|---|---|---|---|---|---|---|
+| `q1200` [MeV, µm] | −0.672 | −1.729 | −1.975 | −4.005 | −8.381 | 13.97 | 18.6 |
+| x bins 200 (same physical smoothing) | −0.3% | +0.4% | −1.0% | 0.0% | −0.1% | −0.5% | −0.5% |
+| x bins 400 | −0.3% | +0.5% | −1.2% | +0.1% | −0.2% | −0.6% | −0.5% |
+| x smoothing halved | +0.4% | +2.3% | −3.3% | +1.1% | +0.2% | −1.6% | +0.5% |
+| z cap 0.05 FWHM | +0.4% | +2.0% | +0.9% | 0.0% | +0.7% | +3.4% | +6% |
+| x window 7σ (same cell) | +7.0% | +2.1% | −3.1% | +0.2% | +0.4% | +0.4% | +1.6% |
+| mesh 12 × 80 | +0.1% | +0.2% | +0.6% | +1.3% | +0.8% | +1.9% | +4% |
+| mesh 24 × 80 | +1.5% | +1.9% | −1.4% | +1.2% | +0.7% | +0.9% | +2.7% |
+| mesh 40 × 160 | +1.6% | +2.2% | −1.7% | +1.3% | +0.8% | +1.0% | +3.2% |
+
+- **Converged:** the x deposition bins (100 → 400 at the same physical smoothing: ≤ 1.2% per segment) and
+  the wake mesh at 24 × 80 (24 × 80 → 40 × 160: ≤ 0.3% per segment, 0.1% in εnx). The 12 × 40 mesh of
+  §9n is not: B2RE needs the x rows (the beam is tilted there), B1RE the z columns.
+- **Not converged:** the physical x smoothing width (halving it: B2RE +2.3%, drift −3.3%; Indranil found
+  no plateau on LCLS either), the z smoothing cap (0.05: spike slice ε +6%, εnx +3.4%), and the x window
+  (7σ: → Q2ER +7%; the beam before Q2ER does not fit ±5σ, as already seen in the CLAUDE.md BC20 note).
+- The total moves < 1% under every knob while segments and emittances move 2–7%: convergence has to be
+  judged per segment.
+- **Indranil's na2 vs `q1200_m40x160`** (same frame, z bins, physical smoothing and mesh; na2 has 400 x
+  bins and the finer s′ grades): B2RE −1.776 vs −1.767 (0.5%), drift −1.916 vs −1.942 (1.3%), total
+  −8.433 vs −8.448. The 2.7% B2RE difference of stage 2 was the mesh.
+
+**Next (stage 3b), from `q1200` + mesh 24 × 80:** x smoothing 1 and 0.5 bin, z cap 0.05 and 0.025, x window
+7σ and 9σ, to find where each plateaus; then all converged values together.
