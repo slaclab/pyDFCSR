@@ -1534,3 +1534,50 @@ every element exit, checked.)
 **Stage 3d (running):** the combined candidate C = quantile, 1200 z bins, 24 × 80 mesh, x smoothing 0.1σ,
 z cap 0.025, x window 11σ at 220 bins, kick_tol 0.005, kick_h_exit 0.05 m; and C with x window 15σ,
 2.5 cm exit kicks, 40 × 160 mesh, cap 0.0125, x smoothing 0.05σ, and the two 500k halves.
+
+**Stage 3d: the combined candidate C and one-knob checks around it** (2026-12-15). C = quantile frame, 1200 z
+bins, 24 × 80 mesh, x smoothing 0.1σ (1 bin of 100 over ±5σ, here 220 bins over ±11σ), z cap 0.025 FWHM,
+x window 11σ, kick_tol 0.005, kick_h_exit 0.05 m (292 kicks), prehistory 45 m, integration as `pk_ref`.
+
+| run [MeV, µm] | → Q2ER | B2RE | drift + wiggler | B1RE | total | εnx (1st / 3rd) | spike slice ε |
+|---|---|---|---|---|---|---|---|
+| **C** | −0.701 | −1.967 | −1.968 | −4.030 | **−8.665** | 14.65 / 9.20 | 20.9 / 7.8 |
+| C, 500k half A / B | −0.725 / −0.720 | −1.956 / −1.969 | −1.947 / −1.968 | −4.038 / −4.070 | −8.667 / −8.728 | 14.61 / 14.71 | 20.7 / 21.0 |
+| C, x window 15σ | −0.722 | −1.981 | −1.994 | −4.058 | −8.754 | 14.65 / 9.17 | 20.9 / 7.8 |
+| C, exit kicks 2.5 cm | −0.671 | −1.965 | −1.959 | −4.028 | −8.623 | 14.63 / 9.21 | 20.8 / 7.7 |
+| C, z cap 0.0125 | −0.734 | −1.974 | −1.973 | −4.063 | −8.744 | 14.70 / 9.21 | 21.0 / 7.9 |
+| C, x smoothing 0.05σ | −0.706 | −1.973 | −2.060 | −4.072 | −8.810 | 14.96 / 9.36 | 21.3 / 7.8 |
+| C, mesh 40 × 160 | −0.701 | −1.975 | −1.963 | −4.033 | −8.672 | 14.72 / 9.24 | 21.1 / 7.8 |
+
+- From the base `q1200_m24x80`, B2RE rose 11.6% (−1.762 → −1.967): the single-knob effects (x window +5.7%,
+  x smoothing +2.4%, cap +2.6%, exit kicks +0.6%) add.
+- Converged at C to ~1%: x window (15σ: B2RE +0.7%, total +1.0%), exit kicks, z cap (εnx +0.3%), mesh
+  (≤ 0.5%). The halves of C agree to 0.7%.
+- **x smoothing 0.05σ: the drift after B2RE +4.7%** (three pairs agree on the sign, so in stage 3c it was not
+  noise). Both halves also lose more in the drift than the 1M run at the same smoothing, so the suspicion
+  is that finer smoothing passes more shot noise and the noise itself biases the drift: tested with 2M and
+  4M beams (stage 5).
+
+**Stage 4: the integration knobs on C**
+
+| run [MeV, µm] | → Q2ER | B2RE | drift + wiggler | B1RE | total | εnx (1st / 3rd) |
+|---|---|---|---|---|---|---|
+| C | −0.701 | −1.967 | −1.968 | −4.030 | −8.665 | 14.65 / 9.20 |
+| x′ tolerance 2.5e-4 | −0.718 | −1.973 | −1.976 | −4.034 | −8.701 | 14.66 / 9.19 |
+| 200 x′ nodes | −0.735 | −1.980 | −1.988 | −4.041 | −8.745 | 14.70 / 9.20 |
+| far s′ columns ×2 | −0.701 | −1.966 | −1.968 | −4.023 | −8.658 | 14.64 / 9.19 |
+| near s′ cells /2 | −0.700 | −1.967 | −1.968 | −4.026 | −8.661 | 14.63 / 9.18 |
+| drift-causal and previous-bend grades → 0.00125 (Indranil) | −0.701 | −1.967 | −1.967 | −4.032 | −8.666 | 14.64 / 9.19 |
+| n_fl 2 at the same far cell | −0.728 | −1.964 | −1.960 | −4.018 | −8.670 | 14.61 / 9.16 |
+| prehistory 90 m | −0.701 | −1.967 | −1.968 | −4.030 | −8.665 | 14.65 / 9.20 |
+| polar patch nodes ×2 | −0.700 | −1.966 | −1.964 | −4.029 | −8.660 | 14.64 / 9.19 |
+
+- The s′ layout, the grades, the patch and the prehistory are converged (≤ 0.2%; prehistory 90 m is
+  identical: the straight-section reach bounds it). Indranil's finer grades remove s′ aliasing on his beams;
+  on Sergei's beam they change nothing.
+- x′ resolution and n_fl 2 move only → Q2ER, by 0.02–0.03 MeV (+2–5%); every later segment ≤ 1%. Why x′
+  matters there despite the error-based refinement: its budget is x_adapt_tol × Σ w|T| (the region's gross
+  sum), and before Q2ER the long bunch's weak wake is a small net of large cancelling columns, so 1e-3 of
+  the gross is a few % of the net; the |T_2m − T_m|/3 estimate also misses structure that both node sets
+  under-resolve, and refinement stops after 4 rounds. → Q2ER is, however, the noisiest segment (±4% with
+  almost every knob, 3% between the halves and the full beam), so part of it may be noise.
