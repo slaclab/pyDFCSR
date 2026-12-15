@@ -129,6 +129,24 @@ OWN.update({
     'C_cap0125': (_c(dep=dict(smoothing_res_fwhm=0.0125)), 'C, z cap 0.0125'),
     'C_sx05': (_c(dep=dict(smoothing_sigma=0.5)), 'C, x smoothing 0.05 sigma'),
 })
+# stage 4: the integration knobs on C, one per run
+OWN.update({
+    'C_xtol': (_c(integ=dict(x_adapt_tol=2.5e-4)), "C, x' refinement tolerance 1e-3 -> 2.5e-4"),
+    'C_xp200': (_c(integ=dict(xbins=200)), "C, x' nodes 100 -> 200"),
+    'C_far400': (_c(integ=dict(far_zbins=400)), 'C, far s columns x2'),
+    'C_near': (_c(integ=dict(near_grade=0.025, near_cell=0.125)), 'C, near s cells /2'),
+    'C_grades': (_c(integ=dict(drift_causal_grade=0.00125, prev_bend_grade=0.00125)),
+                 'C, drift-causal 0.005 and previous-bend 0.02 grades -> 0.00125'),
+    'C_fl2': (_c(integ=dict(n_formation_length=2, far_zbins=400)), 'C, n_fl 2 at the same far cell'),
+    'C_pre90': (_c(integ=dict(prehistory=90.0)), 'C, prehistory 45 -> 90 m'),
+    'C_patch': (_c(integ=dict(near_patch_nr=200, near_patch_nphi=360)), 'C, polar patch nodes x2 each'),
+})
+# the drift after B2RE vs the x smoothing: is the extra loss at 0.05 sigma shot noise? C and C_sx05 with
+# 2M and 4M particles (upsample_beam.py from the same 20k, seed 0: the 1M beam's clones are a subset)
+for _n in (2, 4):
+    _b = f'input/facet_bc20_beam_{_n}000000.txt'
+    OWN[f'C_{_n}M'] = (_c(beam=_b), f'C with {_n}M particles')
+    OWN[f'C_sx05_{_n}M'] = (_c(dep=dict(smoothing_sigma=0.5), beam=_b), f'C, x smoothing 0.05 sigma, {_n}M particles')
 # name: (variant, what it tests)
 LADDER = {
     'na2': (entry(), 'nominal'),
