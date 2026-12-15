@@ -1581,3 +1581,22 @@ x window 11σ, kick_tol 0.005, kick_h_exit 0.05 m (292 kicks), prehistory 45 m, 
   the gross is a few % of the net; the |T_2m − T_m|/3 estimate also misses structure that both node sets
   under-resolve, and refinement stops after 4 rounds. → Q2ER is, however, the noisiest segment (±4% with
   almost every knob, 3% between the halves and the full beam), so part of it may be noise.
+
+**Stage 5: is the x-smoothing dependence of the drift shot noise?** C and C at 0.05σ with 2M and 4M particles
+(`upsample_beam.py` from the same 20k, seed 0; no CSR-off run for them: the mean pz without CSR stays at its
+initial value, used as the reference; rms ΔE not available):
+
+| x smoothing | 500k halves A / B | 1M | 2M | 4M |
+|---|---|---|---|---|
+| 0.1σ: drift + wiggler [MeV] | −1.947 / −1.968 | −1.968 | −1.919 | −1.968 |
+| 0.1σ: total | −8.667 / −8.728 | −8.665 | −8.637 | −8.689 |
+| 0.05σ: drift + wiggler | | −2.060 | −2.015 | −2.059 |
+| 0.05σ: total | | −8.810 | −8.758 | −8.782 |
+
+- The particle count is not the issue: 500k to 4M scatter ±1.3% in the drift and ±0.3% in the total without
+  a trend (all upsampled from 20k, so not a test of the physical sampling).
+- The x smoothing is a real bias: the 0.1σ → 0.05σ drift gap is ~4.5% at every N (total ~1.5%); B2RE and
+  B1RE ≤ 1%. A plausible mechanism: in the quantile frame x is in units of the whole bunch's σξ, which the
+  pedestal sets, and after B2RE the spike is a thin tilted ribbon much narrower in ξ, so 0.1σξ may be coarse
+  for the ribbon whose coherent radiation reaches the spike in the drift. Ladder to 0.0125σ (cells 0.05σ and
+  0.025σ) running.

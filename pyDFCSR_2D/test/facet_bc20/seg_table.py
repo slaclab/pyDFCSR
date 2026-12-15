@@ -22,6 +22,19 @@ def half_off(off, h):
     return dict(coords_end=c, exit_mean=em)
 
 
+# initial mean pz of the upsampled 2M / 4M beams (no CSR-off run for them: without CSR the mean pz stays at its
+# initial value at every element exit, so this is their CSR-off exit_mean; rms dE is not available)
+PZ0 = {'2M': -1.138418092165e-02, '4M': -1.138403618509e-02}
+
+
+def big_off(off, tag, coords):
+    em = np.array(off['exit_mean'])
+    em[:, 5] = PZ0[tag]
+    c = np.array(coords)
+    c[5] = np.nan
+    return dict(coords_end=c, exit_mean=em)
+
+
 def main(names):
     off1 = np.load(os.path.join(M.RUNS, 'nocsr_1M.npz'))
     p0c = float(off1['p0c'])
@@ -30,6 +43,9 @@ def main(names):
     for n in names:
         path = GPU if os.path.exists(os.path.join(GPU, n + '.npz')) else M.RUNS
         off = half_off(off1, n[-1]) if '_half' in n else off1
+        for tag in PZ0:
+            if n.endswith('_' + tag):
+                off = big_off(off1, tag, np.load(os.path.join(path, n + '.npz'))['coords_end'])
         old, M.RUNS = M.RUNS, path
         r = M.row(n, off, p0c)
         M.RUNS = old

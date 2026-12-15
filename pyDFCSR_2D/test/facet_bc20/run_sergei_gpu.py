@@ -143,6 +143,14 @@ OWN.update({
 })
 # the drift after B2RE vs the x smoothing: is the extra loss at 0.05 sigma shot noise? C and C_sx05 with
 # 2M and 4M particles (upsample_beam.py from the same 20k, seed 0: the 1M beam's clones are a subset)
+# the x smoothing below 0.05 sigma (the drift after B2RE has not plateaued; not shot noise, 2M/4M runs), with
+# the x cell at 0.05 and 0.025 sigma over the same +-11 sigma window
+OWN.update({
+    'C_sx05b': (_c(dep=dict(xbins=440, smoothing_sigma=1.0)), 'C, x cell 0.05 sigma, smoothing 0.05 sigma'),
+    'C_sx025': (_c(dep=dict(xbins=440, smoothing_sigma=0.5)), 'C, x cell 0.05 sigma, smoothing 0.025 sigma'),
+    'C_sx025b': (_c(dep=dict(xbins=880, smoothing_sigma=1.0)), 'C, x cell 0.025 sigma, smoothing 0.025 sigma'),
+    'C_sx0125': (_c(dep=dict(xbins=880, smoothing_sigma=0.5)), 'C, x cell 0.025 sigma, smoothing 0.0125 sigma'),
+})
 for _n in (2, 4):
     _b = f'input/facet_bc20_beam_{_n}000000.txt'
     OWN[f'C_{_n}M'] = (_c(beam=_b), f'C with {_n}M particles')
