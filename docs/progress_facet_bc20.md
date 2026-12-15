@@ -1474,3 +1474,31 @@ one-node allocations started within seconds, 4 runs per node, 20–26 min per ru
 
 **Next (stage 3b), from `q1200` + mesh 24 × 80:** x smoothing 1 and 0.5 bin, z cap 0.05 and 0.025, x window
 7σ and 9σ, to find where each plateaus; then all converged values together.
+
+**Stage 3b: the open knobs at two levels, and the kicks, from `q1200_m24x80`** (two interactive nodes,
+29–32 min per run):
+
+| run [MeV, µm] | → Q2ER | B2RE | drift + wiggler | B1RE | total | εnx (1st / 3rd) | spike slice ε |
+|---|---|---|---|---|---|---|---|
+| base `q1200_m24x80` | −0.682 | −1.762 | −1.947 | −4.052 | −8.442 | 14.10 / 8.83 | 19.1 / 7.6 |
+| x smoothing 1 bin | −0.683 | −1.804 | −1.907 | −4.082 | −8.476 | 13.90 / 8.78 | 19.0 / 7.3 |
+| x smoothing 0.5 bin | −0.684 | −1.810 | −1.962 | −4.100 | −8.557 | 14.06 / 8.88 | 19.4 / 7.4 |
+| z cap 0.05 | −0.685 | −1.799 | −1.976 | −4.061 | −8.521 | 14.60 / 9.11 | 20.4 / 8.1 |
+| z cap 0.025 | −0.701 | −1.808 | −1.970 | −4.029 | −8.508 | 14.74 / 9.17 | 20.8 / 8.3 |
+| x window 7σ | −0.726 | −1.800 | −1.886 | −4.063 | −8.476 | 14.15 / 8.91 | 19.4 / 7.7 |
+| x window 9σ | −0.735 | −1.837 | −1.874 | −4.065 | −8.511 | 14.16 / 8.91 | 19.3 / 7.7 |
+| kick_tol 0.0025 (327 kicks) | −0.693 | −1.763 | −1.957 | −4.057 | −8.471 | 14.11 / 8.86 | 19.3 / 7.7 |
+| kick_h_exit 0.05 m (292 kicks) | −0.675 | −1.772 | −2.022 | −4.049 | −8.518 | 14.11 / 8.81 | 19.2 / 7.6 |
+
+- **z cap** converges: 0.1 → 0.05 moves B2RE +2.1% and εnx +3.5%, 0.05 → 0.025 only 0.5% and 1.0% (spike slice
+  +2%). 0.025 for a strict result.
+- **x smoothing**: B2RE converges (+2.4%, then +0.3%), the drift does not (−1.95 → −1.91 → −1.96): at 0.5 bin
+  a deposition cell holds ~8 particles, so this may be shot noise rather than a bias; the 500k halves will tell.
+- **x window**: → Q2ER converges (+6.5%, then +1.2%), B2RE does not (+2.2% at 7σ, +2.1% more at 9σ): the
+  tilted beam in B2RE has far ξ tails. 11σ needed.
+- **kick_tol**: 0.005 is converged (0.0025: ≤ 0.5% per segment except → Q2ER 1.6%, total +0.3%).
+  **kick_h_exit is not**: 5 cm after bend exits moves the drift after B2RE by +3.9% (the exit transient).
+- The open knobs push the total the same way; the converged total is likely −8.6 to −8.7 MeV.
+
+**Next (stage 3c):** x window 11σ, kick_h_exit 2.5 cm, x smoothing 1 bin on 200 x bins, the two 500k halves at
+0.5-bin smoothing; then all converged values together.

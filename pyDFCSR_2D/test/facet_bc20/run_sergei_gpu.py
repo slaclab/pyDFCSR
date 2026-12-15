@@ -78,6 +78,25 @@ OWN.update({
     'q1200_m24x80': (_q12(csr=dict(xbins=24, zbins=80)), 'wake mesh 12 x 40 -> 24 x 80'),
     'q1200_m40x160': (_q12(csr=dict(xbins=40, zbins=160)), 'wake mesh 12 x 40 -> 40 x 160'),
 })
+# stage 3b: from q1200 + mesh 24 x 80 (= q1200_m24x80), the knobs that did not converge, two levels each,
+# and the two kick knobs
+M24 = OWN['q1200_m24x80'][0]
+
+
+def _m24(dep=None, sc=None):
+    return dict(M24, dep=dict(M24['dep'], **(dep or {})), sc=dict(M24['sc'], **(sc or {})))
+
+
+OWN.update({
+    'm24_sx1': (_m24(dep=dict(smoothing_sigma=1.0)), 'x smoothing 2 -> 1 bin'),
+    'm24_sx05': (_m24(dep=dict(smoothing_sigma=0.5)), 'x smoothing 2 -> 0.5 bin'),
+    'm24_cap05': (_m24(dep=dict(smoothing_res_fwhm=0.05)), 'z cap 0.1 -> 0.05 FWHM'),
+    'm24_cap025': (_m24(dep=dict(smoothing_res_fwhm=0.025)), 'z cap 0.1 -> 0.025 FWHM'),
+    'm24_xlim7': (_m24(dep=dict(xlim=7, xbins=140)), 'x window 5 -> 7 sigma, same cell'),
+    'm24_xlim9': (_m24(dep=dict(xlim=9, xbins=180)), 'x window 5 -> 9 sigma, same cell'),
+    'm24_kick': (_m24(sc=dict(kick_tol=0.0025)), 'kick_tol 0.005 -> 0.0025'),
+    'm24_hexit': (_m24(sc=dict(kick_h_exit=0.05)), 'kick spacing after bend exits 0.1 -> 0.05 m'),
+})
 # name: (variant, what it tests)
 LADDER = {
     'na2': (entry(), 'nominal'),
