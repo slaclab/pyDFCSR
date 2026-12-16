@@ -1,0 +1,367 @@
+"""
+Slides: 2D vs 1D CSR on FACET-II BC20 (Sergei's beam) and on the 4-dipole benchmark chicane, chirp scans, and the
+Talman cancellation (a single-dipole study and its analytic check). progress_facet_bc20.md 12-14.
+
+    python make_bc20_slides.py [template.pptx] [out.pptx]
+Default template ~/Desktop/pyDFCSR_claude/slides/DFCSR_algorithm_talk.pptx (copied, not modified), output
+~/Desktop/pyDFCSR_claude/slides/BC20_chicane_2D_vs_1D.pptx.
+"""
+import os
+import shutil
+import sys
+import tempfile
+
+from pptx import Presentation
+from pptx.dml.color import RGBColor
+from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.text import PP_ALIGN
+from pptx.util import Emu, Inches, Pt
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RES = os.path.join(HERE, '..', 'benchmark_results')
+BC = os.path.join(RES, 'facet_bc20')
+CH = os.path.join(RES, 'chicane_scan')
+DP = os.path.join(RES, 'dipole_study')
+SLIDES = os.path.expanduser('~/Desktop/pyDFCSR_claude/slides')
+TEMPLATE = sys.argv[1] if len(sys.argv) > 1 else os.path.join(SLIDES, 'DFCSR_algorithm_talk.pptx')
+OUTFILE = sys.argv[2] if len(sys.argv) > 2 else os.path.join(SLIDES, 'BC20_chicane_2D_vs_1D.pptx')
+
+FONT = 'Arial'
+INK, MUTED = RGBColor(0x22, 0x22, 0x22), RGBColor(0x66, 0x66, 0x66)
+RED, GREY, ROW2 = RGBColor(0xA4, 0x00, 0x1D), RGBColor(0xF2, 0xF2, 0xF2), RGBColor(0xF4, 0xF4, 0xF2)
+
+tmp = os.path.join(tempfile.mkdtemp(), 'template.pptx')
+shutil.copy(TEMPLATE, tmp)
+prs = Presentation(tmp)
+sld = prs.slides._sldIdLst
+for sid in list(sld):
+    prs.part.drop_rel(sid.rId)
+    sld.remove(sid)
+L_TITLE = prs.slide_masters[1].slide_layouts[0]
+L_CONTENT = prs.slide_masters[2].slide_layouts[0]
+B = dict(bullet=True)
+
+
+def textbox(slide, x, y, w, h, paras, size=16, color=INK, bold=False, align=None):
+    tb = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+    tf = tb.text_frame
+    tf.word_wrap = True
+    for i, p in enumerate(paras):
+        txt, o = (p, {}) if isinstance(p, str) else p
+        para = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        run = para.add_run()
+        run.text = ('• ' if o.get('bullet') else '') + txt
+        run.font.size = Pt(o.get('size', size))
+        run.font.bold = o.get('bold', bold)
+        run.font.color.rgb = o.get('color', color)
+        run.font.name = FONT
+        para.space_after = Pt(o.get('after', 5))
+        if align:
+            para.alignment = align
+    return tb
+
+
+def content_slide(title, sub=None):
+    s = prs.slides.add_slide(L_CONTENT)
+    s.shapes.title.text = title
+    if sub:
+        textbox(s, 0.5, 1.22, 12.3, 0.4, [sub], size=15, color=MUTED)
+    n = len(prs.slides._sldIdLst)
+    textbox(s, 12.3, 7.0, 0.8, 0.4, [str(n)], size=14, color=RGBColor(0, 0, 0), align=PP_ALIGN.RIGHT)
+    return s
+
+
+def picture(slide, path, x, y, w=None, h=None):
+    kw = {}
+    if w:
+        kw['width'] = Inches(w)
+    if h:
+        kw['height'] = Inches(h)
+    return slide.shapes.add_picture(path, Inches(x), Inches(y), **kw)
+
+
+def callout(slide, x, y, w, h, paras, size=14, fill=GREY):
+    box = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
+    box.fill.solid()
+    box.fill.fore_color.rgb = fill
+    box.line.fill.background()
+    box.adjustments[0] = 0.05
+    box.shadow.inherit = False
+    textbox(slide, x + 0.12, y + 0.06, w - 0.24, h - 0.1, paras, size=size)
+    return box
+
+
+def table(slide, x, y, w, rows, col_w, size=12, row_h=0.36):
+    t = slide.shapes.add_table(len(rows), len(rows[0]), Inches(x), Inches(y), Inches(w), Inches(row_h * len(rows))).table
+    for j, cw in enumerate(col_w):
+        t.columns[j].width = Inches(cw)
+    for i, r in enumerate(rows):
+        for j, v in enumerate(r):
+            c = t.cell(i, j)
+            c.text = v
+            for p in c.text_frame.paragraphs:
+                for run in p.runs:
+                    run.font.size = Pt(size)
+                    run.font.name = FONT
+                    run.font.bold = (i == 0)
+                    run.font.color.rgb = RGBColor(0xff, 0xff, 0xff) if i == 0 else INK
+            c.fill.solid()
+            c.fill.fore_color.rgb = RED if i == 0 else (RGBColor(0xff, 0xff, 0xff) if i % 2 else ROW2)
+            c.margin_top = c.margin_bottom = Emu(30000)
+    return t
+
+
+# 1 ------------------------------------------------------------------------------------------------ title
+s = prs.slides.add_slide(L_TITLE)
+s.shapes.title.text = '2D vs 1D CSR in FACET-II BC20\nand a 4-dipole chicane'
+for p_ in s.shapes.title.text_frame.paragraphs:
+    for r_ in p_.runs:
+        r_.font.size = Pt(32)
+sub = [ph for ph in s.placeholders if ph.placeholder_format.idx == 1][0]
+sub.text = ('Converged pyDFCSR runs on the GPU, chirp scans, predicted measurements,\n'
+            'and what the transverse force does (Talman cancellation)\n\nJingyi Tang, December 2026')
+for p_ in sub.text_frame.paragraphs:
+    for r_ in p_.runs:
+        r_.font.size = Pt(18)
+        r_.font.color.rgb = RGBColor(0, 0, 0)
+for ph in list(s.placeholders):
+    if ph.placeholder_format.idx not in (0, 1) and not ph.text_frame.text.strip():
+        ph._element.getparent().remove(ph._element)
+
+# 2 ------------------------------------------------------------------------------------------------ summary
+s = content_slide('Summary')
+callout(s, 0.6, 1.5, 12.1, 5.3, [
+    ('BC20 on Sergei\'s beam (E320_17418, 1.6 nC, 10 GeV): a one-knob convergence study → final 2D recipe; 2D loses '
+     '−8.79 MeV vs 1D −7.28 (Tao 1D −7.64) at the nominal chirp', B),
+    ('Chirp scan f = 0.90…1.10: 2D loses 15–35% more energy than 1D at every chirp (the excess is in B2RE, where the '
+     'beam is tilted); 1D overestimates the CSR emittance growth ~2×', B),
+    ('The transverse force barely changes the energy (≤ 5%) but halves the emittance growth and the centroid kick: '
+     '2D without it ≈ 1D in emittance', B),
+    ('Measurable: projected εx at the IP (2D 33 vs 1D 50 µm at f = 1), the ENDBC20 centroid angle from 4 BPMs; '
+     'BPM Δx/η is not an energy measurement here (R16 ≈ 0)', B),
+    ('4-dipole chicane, f = 0.80…1.15: the same picture — 2D 1.5–1.6× the 1D loss on the long bunch (B2, B3, D3), '
+     'transverse force reduces the growth near maximum compression (19.7 vs 1D 24.4 vs no-T 32.4 µm)', B),
+    ('Single dipole: the transverse force ADDS emittance growth and an outward centroid kick — Talman\'s '
+     'centrifugal force, which cancels only through an achromat; the code matches Stupakov\'s steady-state formula '
+     'to < 1% (force) and 1–6% (centroid kick)', B),
+], size=16)
+
+# 3 ------------------------------------------------------------------------------------------------ BC20 setup + convergence
+s = content_slide('BC20: setup and convergence study',
+                  'One knob at a time from the November recipe; 1M particles (upsampled from Sergei\'s 20k); Perlmutter A100s')
+table(s, 0.5, 1.75, 7.6, [
+    ['knob', 'tested', 'effect', 'final'],
+    ['frame', 'peak / quantile', 'drift after B2RE −16% (pedestal)', 'quantile'],
+    ['z bins (quantile)', '300…2400', '1200 = 2400 to 0.05%', '1200'],
+    ['x bins', '100…400', '≤ 1.2% per segment', '0.1σ cell'],
+    ['x smoothing', '0.2 → 0.0125σ', '<0.1σ noise-dominated', '0.1σ (±4.5% drift)'],
+    ['z smoothing cap', '0.1 → 0.0125 FWHM', '0.025 rough long bunch', '0.05'],
+    ['x window', '5 → 15σ', 'B2RE +6% to 11σ', '±11σ, 220 x′'],
+    ['wake mesh', '12×40 → 80×320', '24×80 = 40×160 (0.3%)', '40×160 (smooth)'],
+    ['kicks', 'tol, exit spacing', 'exit 10 cm → 5 cm: drift +4%', 'tol 0.005, 5 cm'],
+    ['integration', 'x′, s′, grades, n_fl', '≤ 0.2% after Q2ER', 'defaults'],
+    ['particles', '500k…4M', '±1.3% drift, no trend', '1M'],
+], [1.6, 1.7, 2.6, 1.7], size=11, row_h=0.4)
+callout(s, 8.4, 1.75, 4.4, 4.4, [
+    ('Final 2D recipe C3_m40', dict(bold=True)),
+    ('quantile frame, 1200 z bins, z smoothing 26 bins capped 0.05 FWHM', B),
+    ('±11σ x window (220 bins), 220 x′ nodes', B),
+    ('mesh 40×160 on 1%/0.1% quantiles', B),
+    ('292 kicks (csr1d placement, 5 cm after exits), prehistory 45 m', B),
+    ('75 min per run on one A100', B),
+    ('Result, nominal chirp: −8.79 MeV, εnx 14.7 / 9.2 µm (1st / 3rd order)', dict(bold=True)),
+], size=13)
+textbox(s, 0.5, 6.35, 12.3, 0.6, ['Converged to ~1% in the total and per segment, except the x smoothing (drift after B2RE ±4.5%) and '
+                                    'the segment before Q2ER (±0.03 MeV, cancellation-dominated).'], size=13, color=MUTED)
+
+# 4 ------------------------------------------------------------------------------------------------ BC20 wakes
+s = content_slide('BC20: converged 2D vs 1D projected wakes', 'Nominal chirp; 1D with the same z smoothing as 2D')
+picture(s, os.path.join(BC, 'bc20_wake_zproj_2d_vs_1d_C3_m40_d1_g.png'), 0.4, 1.65, w=12.5)
+textbox(s, 0.5, 6.75, 12.3, 0.5, ['2D ≫ 1D in B3LE/B3RE and B2RE (tilted, dispersed beam); opposite signs in the drift after B2RE '
+                                    '(pedestal radiation reaching the spike); B1RE similar.'], size=13, color=MUTED)
+
+# 5 ------------------------------------------------------------------------------------------------ 1D vs Tao note
+s = content_slide('Note: pyDFCSR 1D vs Sergei\'s Tao 1D CSR', 'Same physics model (Saldin cases A/B in bends, Stupakov C/D after); the parameters differ')
+table(s, 0.5, 1.7, 12.3, [
+    ['', 'Sergei\'s Tao run (S2E)', 'Tao, our check', 'pyDFCSR 1D (this study)'],
+    ['particles', '20k', '20k (same beam)', '1M, upsampled from the 20k'],
+    ['binning', 'n_bin 128 (extent: max−min z), 1.7 µm at the end', 'n_bin 1024 (0.2 µm, converged)', 'peak mode, 20 bins/FWHM; bins ≤ σ_smooth/4'],
+    ['smoothing', 'particle_bin_span 2 (CIC), none else', 'same', 'Gaussian, 26/1200 of the quantile window, ≤ 0.05 FWHM (= 2D)'],
+    ['dλ/ds, kernel', 'bin-edge difference, rectangle sum', 'same', 'central difference; u^(−1/3) product-integrated'],
+    ['tracking step', 'ds_track_step 5 cm', 'same', 'auto steps, 292 kicks (csr1d placement)'],
+    ['sextupoles', '1 step (Bmad default)', '5 mm steps', '5 mm steps'],
+    ['other effects', 'ISR, slice SC, wakes on', 'CSR only', 'CSR only'],
+    ['⟨ΔE⟩ in BC20', '−6.39 MeV', '−7.64 MeV', '−7.28 MeV (2D: −8.79)'],
+], [1.7, 3.5, 2.7, 4.4], size=12, row_h=0.47)
+textbox(s, 0.5, 6.15, 12.3, 0.9, [
+    ('Sergei\'s −6.39 MeV is under-resolved (n_bin 128); refined, Tao and pyDFCSR 1D agree to 1–5% per segment after Q2ER '
+     'at every chirp. Remaining 0.17 MeV before Q2ER (Tao −0.71, pyDFCSR −0.54) not explained (§7e).', B),
+    ('The 20k beam\'s shot noise biases the 1D loss upward on fine bins (quadratic in λ): the 1M beam with 2D-matched '
+     'smoothing gives smooth wakes; energies move ≤ 0.4%.', B)], size=13)
+
+# 6 ------------------------------------------------------------------------------------------------ BC20 scan energies
+s = content_slide('BC20 chirp scan: energy loss and emittance',
+                  'Linear chirp scaled by f (h₀ = 78.0 m⁻¹); each run vs its own CSR-off run (same particles)')
+picture(s, os.path.join(BC, 'scan_chirp.png'), 0.3, 1.6, w=8.4)
+table(s, 8.85, 1.65, 4.2, [
+    ['f', '⟨ΔE⟩ 2D / noT / 1D', 'εnx 3rd 2D / noT / 1D'],
+    ['0.90', '−2.37 / −2.41 / −1.78', '6.5 / 6.6 / 6.8'],
+    ['0.95', '−4.57 / −4.79 / −3.53', '6.8 / 7.5 / 7.9'],
+    ['0.98', '−8.14 / −8.15 / −7.07', '8.0 / 10.1 / 11.0'],
+    ['1.00', '−8.79 / −8.70 / −7.28', '9.2 / 11.2 / 12.0'],
+    ['1.02', '−9.21 / −9.14 / −7.67', '11.3 / 13.3 / 13.2'],
+    ['1.05', '−9.12 / −8.95 / −7.77', '11.9 / 13.7 / 13.2'],
+    ['1.10', '−7.57 / −7.52 / −6.47', '11.0 / 12.7 / 11.9'],
+], [0.55, 1.95, 1.7], size=10.5, row_h=0.36)
+textbox(s, 8.85, 4.75, 4.2, 2.2, [
+    ('MeV; µm, CSR off 6.7–7.8 µm', dict(size=11, color=MUTED)),
+    ('2D loses 15–35% more than 1D; the excess is in B2RE (1.5–3×)', B),
+    ('Tao 1D and pyDFCSR 1D agree to 1–5% per segment after Q2ER', B),
+    ('transverse force: energy ≤ 5%, emittance growth ×½', B)], size=12)
+
+# 7 ------------------------------------------------------------------------------------------------ BC20 props
+s = content_slide('BC20 scan: projected and slice properties')
+picture(s, os.path.join(BC, 'scan_chirp_props.png'), 0.3, 1.3, w=8.9)
+textbox(s, 9.35, 1.4, 3.7, 5.6, [
+    ('Peak current: max compression at f ≈ 0.98 (73 kA off); CSR lowers it to 62–67 kA', B),
+    ('Projected εnx with nothing removed: 2D below CSR off for f ≤ 1, 1D and no-T above', B),
+    ('3rd order: CSR growth peaks at f ≈ 1.02–1.05; 2D ≈ ½ of 1D / no-T', B),
+    ('rms energy spread: CSR lowers it by 1–4 MeV in every model — not a discriminator', B),
+    ('Slice energy spread: dominated by the folded phase space (2 → 45 MeV), CSR ≤ 10–20%', B),
+    ('Peak slice: 2D slice εnx ≈ CSR off near max compression; 1D up to 2×', B)], size=12.5)
+
+# 8 ------------------------------------------------------------------------------------------------ predicted measurements
+s = content_slide('BC20: predicted measurements downstream',
+                  'ENDBC20 beams tracked to the dump with Tao (no collective effects after BC20)')
+picture(s, os.path.join(BC, 'scan_transport.png'), 0.3, 1.6, w=8.4)
+textbox(s, 8.85, 1.65, 4.2, 5.3, [
+    ('IP emittance (IPWS1, projected): f = 1: 2D 33, 1D 50, off 22 µm; f = 0.98: 26 / 43 / 21 µm → a quad scan vs '
+     'chirp separates the models', B),
+    ('BPMs M4FF, M5FF, M1EX, M3EX: R16 from ENDBC20 ≈ 0 → they see the CSR centroid (Δx₀, Δx′₀), not the energy; '
+     'Δx/η·E gives −4…−22 MeV vs true −2.4…−9.2', B),
+    ('4-BPM fit recovers (Δx₀, Δx′₀) to ~5%: f = 1: Δx′₀ = −12 (2D), −14 (1D), −20 µrad (no-T)', B),
+    ('Dump-screen spectrum (PDUMP): all models within 1–4%', B),
+    ('Caveat: machine knob is the L2 phase (also nonlinear chirp, wakes); compare changes vs chirp', dict(bullet=True, color=MUTED))],
+    size=12.5)
+
+# 9 ------------------------------------------------------------------------------------------------ chicane setup
+s = content_slide('4-dipole chicane: setup and convergence',
+                  '5 GeV, 1 nC, σz 200 µm, 1M particles; chirp shear −180·f GeV/c/m; max compression at f ≈ 1.12 (160 kA)')
+table(s, 0.5, 1.75, 6.4, [
+    ['spot check at f = 1.10', '⟨ΔE⟩ [MeV]', 'εnx 3rd [µm]'],
+    ['recipe (±5σ x window)', '−35.00', '15.50'],
+    ['2400 z bins', '−35.02', '15.50'],
+    ['200 x′ nodes', '−35.05', '15.54'],
+    ['2.5 cm exit kicks', '−35.01', '15.50'],
+    ['±7σ x window', '−33.66', '15.05'],
+    ['±9σ', '−33.56', '15.01'],
+    ['±11σ (final)', '−33.59', '15.02'],
+], [2.8, 1.8, 1.8], size=12, row_h=0.42)
+callout(s, 7.2, 1.75, 5.6, 4.6, [
+    ('Recipe: the BC20-converged settings where they carry over (quantile frame, 1200 z bins, cap 0.05, mesh '
+     '40×160, 5 cm exit kicks), 20 m prehistory', B),
+    ('As on BC20 the x window is the knob: ±5σ is 4% off at f = 1.10 (2.3% at f = 1.00, all in D3); ±7/9/11σ agree '
+     'to 0.3% → final scan at ±11σ, 220 x′', B),
+    ('z, x′, kicks: ≤ 0.3%', B),
+    ('1D: same z smoothing as 2D; CSR off on the same particles', B),
+    ('~40 min per 2D run on an A100; 16 runs in parallel on 4 nodes', B)], size=13)
+
+# 10 ----------------------------------------------------------------------------------------------- chicane scan
+s = content_slide('4-dipole chicane: chirp scan')
+picture(s, os.path.join(CH, 'chicane_scan_props.png'), 0.3, 1.3, w=8.6)
+table(s, 9.05, 1.4, 4.05, [
+    ['f', '⟨ΔE⟩ 2D / noT / 1D', 'εnx 3rd'],
+    ['0.80', '−0.86 / −0.86 / −0.56', '1.02/1.04/1.01'],
+    ['0.90', '−1.33 / −1.33 / −0.84', '1.04/1.07/1.03'],
+    ['1.00', '−2.69 / −2.67 / −1.72', '1.11/1.22/1.13'],
+    ['1.05', '−5.73 / −5.53 / −3.78', '1.36/1.60/1.54'],
+    ['1.08', '−17.6 / −15.4 / −13.6', '7.1/7.3/7.9'],
+    ['1.10', '−33.6 / −31.6 / −32.4', '15.0/18.1/17.9'],
+    ['1.12', '−46.5 / −59.0 / −41.6', '19.7/32.4/24.4'],
+    ['1.15', '−17.1 / −14.5 / −10.8', '4.7/5.1/4.0'],
+], [0.5, 2.0, 1.55], size=10, row_h=0.34)
+textbox(s, 9.05, 4.75, 4.05, 2.3, [
+    ('MeV; µm (CSR off 1.0)', dict(size=11, color=MUTED)),
+    ('2D 1.5–1.6× the 1D loss on the long bunch; 1.0–1.6× near max compression', B),
+    ('Emittance: 2D < 1D < no-T from f = 1.05 (achromat: the transverse force reduces the growth)', B),
+    ('f ≥ 1.08: spike ~2 µm FWHM, current/slice numbers at the 0.5 µm bin limit', dict(bullet=True, color=MUTED))], size=11.5)
+
+# 11 ----------------------------------------------------------------------------------------------- chicane per element
+s = content_slide('4-dipole chicane: where the 2D excess comes from', 'CSR mean energy change collected in each element')
+picture(s, os.path.join(CH, 'chicane_scan_elements.png'), 0.3, 1.65, w=8.8)
+textbox(s, 9.3, 1.75, 3.8, 5.2, [
+    ('f = 1.00 [keV], 2D / 1D:', dict(bold=True)),
+    ('B1: −3.2 / −2.6, D1: −57 / −66 (beam not tilted: agree)', B),
+    ('B2: −113 / −10', B),
+    ('B3: −606 / −129', B),
+    ('D3: −1423 / −931', B),
+    ('B4: −259 / −342', B),
+    ('The beam is dispersed and tilted in B2, B3 (dx/dz large): 1D sees only the projected λ(z); the tilted ribbon radiates '
+     'differently — Derbenev\'s σx/(σz^{2/3}R^{1/3}) is large', B)], size=13)
+
+# 12 ----------------------------------------------------------------------------------------------- Talman background
+s = content_slide('The Talman cancellation', 'Does the transverse self-force in a bend matter? (talman_cancellation.md)')
+callout(s, 0.6, 1.7, 6.0, 5.0, [
+    ('Talman (1986): a centrifugal, γ-independent force ∝ (λ/R)·ln(r_o/σ⊥) in a bend', B),
+    ('Lee (1990), Derbenev–Shiltsev (1996), Li–Derbenev (2002–05): it is cancelled by the kinetic-energy change of '
+     'particles moving in the beam\'s own potential — on a closed orbit / through an achromat; a centripetal −2eκλ '
+     'remains', B),
+    ('Geloni et al. (2003): no effective cancellation in transients (entrance, exit)', B),
+    ('Stupakov (2022): kinetic energy + the full transverse Lorentz force, Eq. 27; steady state Eq. 42 contains the '
+     'Talman log explicitly', B),
+    ('No published controlled benchmark "with vs without the transverse force"', dict(bullet=True, bold=True))], size=13.5)
+callout(s, 6.9, 1.7, 5.9, 5.0, [
+    ('pyDFCSR = scheme (i), consistently', dict(bold=True)),
+    ('W = v·E (kinetic energy, Stupakov–Tang 2021), no potential-energy term', B),
+    ('F⊥ = Stupakov 2022 Eq. 27 in 2D (Talman Coulomb term + ∂_tρ terms)', B),
+    ('"2D, no transverse force" keeps the x-dependent kinetic-energy kick but drops its partner', B),
+    ('BC20 and the chicane (achromats): the pair halves the emittance growth and the centroid kick; 2D without F⊥ ≈ 1D', B),
+    ('Next: a single dipole — not an achromat', dict(bullet=True, bold=True))], size=13.5)
+
+# 13 ----------------------------------------------------------------------------------------------- single dipole
+s = content_slide('Single dipole: where the transverse force shows',
+                  'R = 10 m, σz 20 µm, 5 GeV, 1 nC, no chirp; 1 m drift after; top: length scan; bottom: beam-size scan')
+picture(s, os.path.join(DP, 'dipole_study.png'), 0.3, 1.65, w=12.7)
+textbox(s, 0.5, 6.85, 12.3, 0.5, [
+    'Energy follows Derbenev (2D/1D 0.98 → 0.18 for σx/(σz^{2/3}R^{1/3}) 0.03 → 1.26), untouched by F⊥.  '
+    'F⊥ adds growth (+0.9…+4.4 µm over 0.5…10 L_f) and an outward kick (+12 µrad at σx 50 µm → +2.6 at 2 mm): '
+    'dominant in short bends, relatively smaller in long ones.'], size=12, color=MUTED)
+
+# 14 ----------------------------------------------------------------------------------------------- analytic check
+s = content_slide('Single dipole vs Stupakov\'s steady-state formula',
+                  'F⊥ from PRAB 25, 014401 Eq. 42 with the flat-beam G(x) (Eq. 44); σx 50 µm, σz 20 µm, R 10 m')
+picture(s, os.path.join(DP, 'dipole_analytic_dp_2d_sx50.png'), 0.3, 1.65, w=8.3)
+table(s, 8.8, 1.75, 4.3, [
+    ['σx (L = 2 L_f)', 'code Δx′ (2D − noT)', 'analytic ⟨F⟩L/E'],
+    ['50 µm', '+15.1 µrad', '+14.2'],
+    ['200 µm', '+9.3', '+9.2'],
+    ['500 µm', '+6.0', '+5.8'],
+    ['1 mm', '+4.0', '+3.3'],
+    ['2 mm', '+2.5', '+0.8'],
+], [1.25, 1.65, 1.4], size=11.5, row_h=0.4)
+textbox(s, 8.8, 4.35, 4.3, 2.7, [
+    ('Force map: < 1% from 1.45 L_f into the bend (z profile at ξ = 0, ±σx; x profile = Talman log)', B),
+    ('Centroid kick: 1–6% for σx ≤ 500 µm; at 1–2 mm R51 tilts and lengthens the beam in the bend (σz 75–147 µm) — '
+     'outside Eq. 42', B),
+    ('→ the single-dipole result is Talman\'s force, not a numerical artefact', dict(bullet=True, bold=True))], size=12.5)
+
+# 15 ----------------------------------------------------------------------------------------------- conclusions
+s = content_slide('Where 2D vs 1D matters')
+callout(s, 0.6, 1.5, 6.0, 5.3, [
+    ('Energy (longitudinal wake)', dict(bold=True)),
+    ('large Derbenev parameter σx/(σz^{2/3}R^{1/3}): wide or tilted beam in the bend — the last bends of a compressor '
+     '(BC20 B2RE ×1.5–3, chicane B2/B3)', B),
+    ('short bends: the exit transient (single dipole 0.5 L_f: 2D/1D = 0.19)', B),
+    ('drifts after bends with a pedestal: its radiation reaches the spike (BC20)', B),
+    ('the transverse force barely changes the energy, except at maximum compression', B)], size=14)
+callout(s, 6.9, 1.5, 5.9, 5.3, [
+    ('Transverse (emittance, centroid)', dict(bold=True)),
+    ('achromats (BC20, chicane): F⊥ cancels part of the dispersive growth: 2D ≈ ½ of 1D / no-T', B),
+    ('single bend + drift: F⊥ adds growth and an outward kick (uncancelled Talman force), largest for thin beams and '
+     'short bends', B),
+    ('1D codes give no F⊥ → overestimate the growth in achromats, miss it in non-achromatic transport', B),
+    ('Open: L2-phase scan with matched beams (needs FACET2_S2E); measurement plan for IP emittance and the 4-BPM '
+     'centroid vs chirp', dict(bullet=True, color=MUTED))], size=14)
+
+prs.save(OUTFILE)
+print('wrote', OUTFILE, len(prs.slides._sldIdLst), 'slides')

@@ -1766,3 +1766,20 @@ and 1.0–1.6× near and past maximum compression; the transverse force barely c
 maximum compression; in this achromat it reduces the emittance growth (2D < 1D < 2D without it from f = 1.05,
 e.g. 15.0 / 17.9 / 18.1 µm at f = 1.10, 19.7 / 24.4 / 32.4 at 1.12), as on BC20 and opposite to the single
 dipole. Figures `chicane_scan_props.png`, `chicane_scan_elements.png`, `chicane_current_profiles.png`.
+
+**Single dipole vs Stupakov's steady-state transverse force (2026-12-16).** `dipole_analytic.py`: PRAB 25, 014401
+Eq. 42 with the flat-beam G(x) of Eq. 44 (pyDFCSR's 2D beam has no vertical extent), in the code's units (k Q κ,
+MeV/m), with the beam's σx, σz at the kick; the two cases rerun locally for their wake files (dp_2d_sx50,
+dp_2d_L2; the NERSC key had expired). Figures `dipole_analytic_dp_2d_sx50.png`, `_L2.png`.
+- σx 50 µm (beam untilted, σz 20.1–20.3 µm): the force at the bunch centre agrees to 2.6% at 0.9 L_f into the bend
+  (the head still building up), to 0.7–0.8% at 1.45 and 1.97 L_f, in the z profile at ξ = 0, ±σx and in the
+  x profile at z = 0 (the Talman log shape of G(x)).
+- σx 200 µm: −2.5 / +2.9 / +5.8% at 0.9 / 1.5 / 2.0 L_f, as R51 lengthens and tilts the beam (σz 21 → 25 µm),
+  outside Eq. 42's untilted steady state.
+- Centroid kick from the transverse force (2D − no-T) against ⟨F⟩·L/E from Eq. 42: 50 µm +15.1 vs +14.2 µrad,
+  200 µm +9.3 vs +9.2, 500 µm +6.0 vs +5.8, 1 mm +4.0 vs +3.3, 2 mm +2.5 vs +0.8 (the last two are tilted ribbons,
+  σz 75–147 µm in the bend). So the single-dipole growth and outward kick are Talman's force at its analytic
+  magnitude, not an artefact.
+
+Slides of §12–14: `make_bc20_slides.py` → `slides/BC20_chicane_2D_vs_1D.pptx` (15 slides, template
+DFCSR_algorithm_talk.pptx).

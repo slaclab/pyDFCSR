@@ -1,0 +1,4 @@
+dp_2d_sx50: R = 10.0 m, L = 0.727 m; code vs Stupakov Eq. 42 (flat beam), F in MeV/m
+  s = 0.422 m (0.89 L_f): sigma_x 50.0 um, sigma_z 20.07 um; F at the centre: code +0.1395, theory +0.1432 MeV/m (ratio 0.974); rms over the z row at x = 0: code 0.1020, theory 0.1027
+  s = 0.629 m (1.45 L_f): sigma_x 49.9 um, sigma_z 20.18 um; F at the centre: code +0.1416, theory +0.1425 MeV/m (ratio 0.993); rms over the z row at x = 0: code 0.1018, theory 0.1022
+  s = 0.814 m (1.97 L_f): sigma_x 49.9 um, sigma_z 20.32 um; F at the centre: code +0.1407, theory +0.1418 MeV/m (ratio 0.992); rms over the z row at x = 0: code 0.1013, theory 0.1017
