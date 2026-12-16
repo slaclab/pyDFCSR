@@ -42,6 +42,12 @@ for _f in F:
     RUNS[f'ch_2dnoT_f{_f:.3f}'] = dict(cls='2d', f=_f, mesh=dict(transverse_on=0))
     RUNS[f'ch_1d_f{_f:.3f}'] = dict(cls='1d', f=_f)
     RUNS[f'ch_off_f{_f:.3f}'] = dict(cls='1d', f=_f, mesh=dict(compute_CSR=0, apply_CSR=0, write_wakes=False))
+# the final chicane scan: x window +-11 sigma (+-5 was 2-4% off, +-7 / 9 / 11 agree to 0.3% at f = 1.10, 1% at
+# f = 1.00), 220 x' nodes (scaled with the window)
+for _f in F:
+    RUNS[f'ch11_2d_f{_f:.3f}'] = dict(cls='2d', f=_f, dep=dict(xlim=11, xbins=220), integ=dict(xbins=220))
+    RUNS[f'ch11_2dnoT_f{_f:.3f}'] = dict(cls='2d', f=_f, dep=dict(xlim=11, xbins=220), integ=dict(xbins=220),
+                                          mesh=dict(transverse_on=0))
 # recipe spot checks at f = 1.10 (near maximum compression)
 RUNS['ch_2d_f1.100_z2400'] = dict(cls='2d', f=1.10, dep=dict(zbins=2400, smoothing_sigma_z=52.0))
 RUNS['ch_2d_f1.100_xp200'] = dict(cls='2d', f=1.10, integ=dict(xbins=200))

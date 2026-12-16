@@ -1743,3 +1743,26 @@ lengthens the bunch inside the bend by ~θ σx (CSR off, σz at the end 20 → 2
   over 0.5 → 10 L_f) while the dispersive growth from the energy loss grows ~L²; it dominates for L ≲ 2 L_f.
 - Not yet checked: the steady-state centroid kick against the Talman / Derbenev–Shiltsev analytic force, and its
   dependence on the x deposition resolution.
+
+**Chicane, final (x window ±11σ, 220 x′ nodes, `ch11_*`).** The window checks: at f = 1.10 ±5σ was 4% off in
+⟨ΔE⟩ and 3% in εnx while ±7 / 9 / 11σ agree to 0.3%; at f = 1.00 ±5 → 7 → 11σ gave −2.750 / −2.716 / −2.687 MeV,
+the whole difference in D3 (the B3-exit value is the same to 0.1%), εnx converged at ±7σ. The 2D scan rerun at
+±11σ (16 runs, 40–45 min each on the A100s); 1D and CSR off are unchanged (no x window). Final table, replacing
+the provisional one above:
+
+| f | ⟨ΔE⟩ 2D / noT / 1D [MeV] | εnx 3rd 2D / noT / 1D (off 1.0) [µm] | εnx projected 2D / noT / 1D [µm] |
+|---|---|---|---|
+| 0.80 | −0.857 / −0.857 / −0.563 | 1.02 / 1.04 / 1.01 | 1.11 / 1.20 / 1.09 |
+| 0.90 | −1.330 / −1.329 / −0.840 | 1.04 / 1.07 / 1.03 | 1.19 / 1.35 / 1.16 |
+| 1.00 | −2.687 / −2.672 / −1.722 | 1.11 / 1.22 / 1.13 | 1.51 / 1.96 / 1.56 |
+| 1.05 | −5.73 / −5.53 / −3.78 | 1.36 / 1.60 / 1.54 | 2.56 / 3.66 / 2.70 |
+| 1.08 | −17.6 / −15.4 / −13.6 | 7.08 / 7.33 / 7.94 | 10.8 / 14.3 / 12.0 |
+| 1.10 | −33.6 / −31.6 / −32.4 | 15.0 / 18.1 / 17.9 | 18.7 / 28.4 / 23.1 |
+| 1.12 | −46.5 / −59.0 / −41.6 | 19.7 / 32.4 / 24.4 | 22.2 / 43.1 / 26.0 |
+| 1.15 | −17.1 / −14.5 / −10.8 | 4.72 / 5.13 / 4.02 | 7.01 / 9.54 / 6.43 |
+
+The conclusions of the provisional table hold: 2D loses 1.5–1.6× the 1D energy on the long bunch (B2, B3, D3)
+and 1.0–1.6× near and past maximum compression; the transverse force barely changes the energy except at
+maximum compression; in this achromat it reduces the emittance growth (2D < 1D < 2D without it from f = 1.05,
+e.g. 15.0 / 17.9 / 18.1 µm at f = 1.10, 19.7 / 24.4 / 32.4 at 1.12), as on BC20 and opposite to the single
+dipole. Figures `chicane_scan_props.png`, `chicane_scan_elements.png`, `chicane_current_profiles.png`.

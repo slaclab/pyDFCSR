@@ -1,7 +1,7 @@
 """
 Chirp scan of the 4-dipole chicane (run_chicane_scan.py): the BC20 scan's projected and slice properties
 (scan_plots.props) and the CSR energy change per element, against the chirp factor f, for 2D, 2D without the
-transverse force, 1D and CSR off; the recipe spot checks at f = 1.10.
+transverse force, 1D and CSR off; 2D at the final +-11 sigma x window (ch11_*).
 
     python chicane_scan_plots.py
 
@@ -22,7 +22,8 @@ RES = os.path.join(HERE, '..', 'benchmark_results', 'chicane_scan')
 F = (0.80, 0.90, 1.00, 1.05, 1.08, 1.10, 1.12, 1.15)
 MODELS = [m for m in SP.MODELS if m[0] != 'tao']
 ELE = ('B1', 'D1', 'B2', 'D2', 'B3', 'D3', 'B4', 'Df')
-CHECKS = ('z2400', 'xp200', 'xlim7', 'hexit')
+# the spot checks were run on the +-5 sigma recipe; the final 2D scan (ch11_*) has the +-11 sigma window
+CHECKS = ()
 
 
 def beams(name, f):
@@ -44,7 +45,7 @@ def main():
     R, E = {m: {} for m, *_ in MODELS}, {m: {} for m, *_ in MODELS}
     for m, *_ in MODELS:
         for f in F:
-            b = beams(f'ch_{m}_f{f:.3f}', f)
+            b = beams(f'{"ch11" if m in ("2d", "2dnoT") else "ch"}_{m}_f{f:.3f}', f)
             if b is None:
                 continue
             d, o = b
