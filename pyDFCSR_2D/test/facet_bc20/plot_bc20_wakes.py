@@ -51,6 +51,7 @@ LABEL = {'dfcsr_2d_q': '2D quantile frame', 'dfcsr_2d': '2D, old rms grids',
          'pk_ref': '2D Nov recipe on the current code (peak frame, 12x40 mesh)'}
 RUN, CMP, RUN1 = 'dfcsr_2d_q', 'dfcsr_2d', 'dfcsr_1d_pk20'
 UNIFORM_FRAC = 0.3
+EXTRA_DIRS = []          # further run folders (e.g. the chicane scan's), searched by newest()
 # kicks to show: (target s [m], short label)
 PICK = [(0.55, 'B1LE mid'), (1.06, 'B1LE exit'), (3.0, 'drift D1'), (11.3, 'B2LE mid'),
         (12.2, 'B2LE exit'), (14.5, 'quads Q3'), (18.0, 'drift D5'), (24.1, 'B3LE exit'),
@@ -66,8 +67,8 @@ plt.rcParams.update({'font.size': 8, 'figure.facecolor': SURF, 'axes.facecolor':
 
 def newest(pattern):
     # the CPU runs (runs/) and the GPU runs of the 2026-12 study (runs_gpu/, progress_facet_bc20.md 12)
-    f = sorted(glob.glob(os.path.join(RUNS, pattern)) + glob.glob(os.path.join(RES, 'runs_gpu', pattern)),
-               key=os.path.getmtime)
+    f = sorted(glob.glob(os.path.join(RUNS, pattern)) + glob.glob(os.path.join(RES, 'runs_gpu', pattern))
+               + [g for d in EXTRA_DIRS for g in glob.glob(os.path.join(d, pattern))], key=os.path.getmtime)
     return f[-1]
 
 

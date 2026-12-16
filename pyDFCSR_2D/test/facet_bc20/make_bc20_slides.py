@@ -451,6 +451,15 @@ textbox(s, 9.05, 1.8, 4.05, 5.2, [
     ('B4: 2D 24% below 1D (the bunch is short, 20 µm: Derbenev suppression)', B),
     ('F⊥: ≤ 4% in any element (B4); the energy is set by the longitudinal wake', B)], size=12.5)
 
+# 9d ----------------------------------------------------------------------------------------------- chicane wakes
+s = content_slide('Chicane nominal case: projected wakes, 2D vs 1D', 'f = 1.00; 2D at the ±11σ recipe, 1D with the same z smoothing')
+picture(s, os.path.join(CH, 'chicane_wake_zproj_2d_vs_1d.png'), 0.3, 1.65, w=12.7)
+textbox(s, 0.5, 5.7, 12.3, 1.3, [
+    ('B1, D1, D2: 2D ≈ 1D. B2, B3: the 2D wake is a dip at the bunch centre, 5–10× the 1D one — the beam there is a '
+     'dispersed, tilted ribbon (B3 exit map: ξ–z correlated), and 1D only sees its projected λ(z)', B),
+    ('D3: the 2D exit transient of B3 is 1.5–4× 1D along the drift; B4, Df (bunch 20 µm, untilted): 2D ≈ 1D', B)],
+    size=12.5)
+
 # 10 ----------------------------------------------------------------------------------------------- chicane scan
 s = content_slide('4-dipole chicane: chirp scan')
 picture(s, os.path.join(CH, 'chicane_scan_props.png'), 0.3, 1.3, w=8.6)
@@ -537,10 +546,10 @@ table(s, 0.5, 3.4, 7.2, [
 ], [2.85, 1.45, 2.9], size=11, row_h=0.62)
 callout(s, 7.95, 3.4, 4.9, 3.6, [
     ('What each test checks', dict(bold=True)),
-    ('Eq. 42 vs code (slide 20): the bare force, i.e. Talman\'s force itself — not the cancellation', B),
+    ('Eq. 42 vs code (slide 21): the bare force, i.e. Talman\'s force itself — not the cancellation', B),
     ('Achromat (BC20, chicane; slides 6, 12): the x-dependent ΔE, turned into x, x′ by the dispersion, and F⊥ cancel — 2D '
      'growth ≈ ½ of "no F⊥"', B),
-    ('Single bend + drift (slide 19): no closure — F⊥\'s kick stays in x′, the potential part stays in δ (Li\'s "pseudo '
+    ('Single bend + drift (slide 20): no closure — F⊥\'s kick stays in x′, the potential part stays in δ (Li\'s "pseudo '
      'energy spread") → the uncancelled Talman force', B),
     ('Not yet done: the particle-level test, Δδ(x) at the exit vs −eφ(x), and x′ in canonical variables → −2eκλ',
      dict(bullet=True, color=MUTED))], size=12)
