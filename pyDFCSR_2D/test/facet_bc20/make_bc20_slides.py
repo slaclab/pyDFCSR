@@ -337,6 +337,41 @@ callout(s, 7.2, 1.75, 5.6, 4.6, [
     ('1D: same z smoothing as 2D; CSR off on the same particles', B),
     ('~40 min per 2D run on an A100; 16 runs in parallel on 4 nodes', B)], size=13)
 
+# 9b ----------------------------------------------------------------------------------------------- chicane nominal table
+s = content_slide('Chicane nominal case: F⊥ cancellation',
+                  'f = 1.00 (σz 200 → 20 µm, 9.6 kA); at the chicane exit; every run vs CSR off on the same particles')
+rows = [
+    ['', 'CSR off', '1D (pyDFCSR)', '2D, no transverse force', '2D'],
+    ['⟨ΔE⟩ [MeV]', '0', '−1.72', '−2.67', '−2.69'],
+    ['εnx projected [µm]', '1.00', '1.56', '1.96', '1.51'],
+    ['εnx, 1st-order η removed [µm]', '1.00', '1.53', '1.88', '1.45'],
+    ['εnx, 3rd-order η removed [µm]', '1.00', '1.13', '1.22', '1.11'],
+    ['peak-slice εnx [µm]', '1.00', '0.99', '0.99', '0.99'],
+    ['peak current [kA]', '9.58', '9.29', '9.11', '9.25'],
+    ['centroid Δx at the exit [µm]', '0', '+8.8', '+21.0', '+2.0'],
+    ['centroid Δx′ at the exit [µrad]', '0', '−10.3', '−17.2', '−10.0'],
+]
+t = table(s, 0.9, 1.7, 11.5, rows, [3.9, 1.6, 1.9, 2.4, 1.7], size=13, row_h=0.47)
+BLUE, BLUEH = RGBColor(0xE3, 0xEE, 0xFA), RGBColor(0x2A, 0x78, 0xD6)
+PINK, PINKH = RGBColor(0xF9, 0xE1, 0xE4), RGBColor(0xA4, 0x00, 0x1D)
+for j, (col, head) in ((2, (BLUE, BLUEH)), (3, (PINK, PINKH)), (4, (PINK, PINKH))):
+    for i in range(len(rows)):
+        c = t.cell(i, j)
+        c.fill.solid()
+        c.fill.fore_color.rgb = head if i == 0 else col
+        if j == 4 and i > 0:
+            for p in c.text_frame.paragraphs:
+                for run in p.runs:
+                    run.font.bold = True
+t.cell(0, 1).fill.solid()
+t.cell(0, 1).fill.fore_color.rgb = RGBColor(0x66, 0x66, 0x66)
+callout(s, 0.9, 6.05, 11.5, 0.95, [
+    ('As on BC20: without F⊥ the 2D emittance growth and centroid offset exceed 1D (projected +96% vs +56%, Δx 21 vs '
+     '9 µm); with F⊥ they drop to 1D\'s level or below (+51%, Δx 2 µm), while the energy is unchanged (−2.69 vs −2.67 '
+     'MeV, 1.6× the 1D loss). The bunch is not yet short at f = 1: the peak slice is untouched; near maximum '
+     'compression (f = 1.12) the same ordering holds, 2D 19.7 < 1D 24.4 < no-F⊥ 32.4 µm (3rd order).', dict(size=12.5))],
+    size=12.5)
+
 # 10 ----------------------------------------------------------------------------------------------- chicane scan
 s = content_slide('4-dipole chicane: chirp scan')
 picture(s, os.path.join(CH, 'chicane_scan_props.png'), 0.3, 1.3, w=8.6)
