@@ -33,7 +33,7 @@ COL = {'2d': '#4a3aa7', '2dnoT': '#2a78d6', '1d': '#eb6834', 'tao': '#898781', '
 def beam_stats(c, p0c):
     sl = slices(c, p0c)
     sp = (sl[:, 2] - sl[:, 1]) < 1e-6
-    return dict(e1=C.emit_n(c, p0c, 1) * 1e6, e3=C.emit_n(c, p0c, 3) * 1e6,
+    return dict(e0=C.emit_n(c, p0c, 0) * 1e6, e1=C.emit_n(c, p0c, 1) * 1e6, e3=C.emit_n(c, p0c, 3) * 1e6,
                 sraw=sl[sp, 3].mean() * 1e6 if sp.any() else np.nan,
                 scor=sl[sp, 4].mean() * 1e6 if sp.any() else np.nan,
                 sz=c[4].std() * 1e6, ipk=C.peak_current(c[4])[0] / 1e3)
@@ -102,9 +102,10 @@ def main():
     print(txt)
     open(os.path.join(RES, 'scan_chirp.txt'), 'w').write(txt + '\n')
 
-    fig, axs = plt.subplots(2, 4, figsize=(17, 7.5))
+    fig, axs = plt.subplots(3, 3, figsize=(13, 10.5))
+    seg_ax = (axs[0, 0], axs[0, 1], axs[0, 2], axs[1, 0])
     for j, name in enumerate(SEG):
-        a = axs[0, j]
+        a = seg_ax[j]
         for m, lab in MODELS:
             pts = [(f, R[m][f]['sec'][j]) for f in F if R[m][f] is not None]
             if pts:
@@ -112,8 +113,10 @@ def main():
                 a.plot(x, y, 'o-', color=COL[m], lw=1.6, ms=4, label=lab)
         a.set_title(f'{name}: ⟨ΔE⟩ [MeV]', loc='left')
         a.axhline(0, color='#e1e0d9', lw=0.8)
-    for a, key, title in ((axs[1, 0], 'total', 'total ⟨ΔE⟩ [MeV]'), (axs[1, 1], 'e1', 'εnx, 1st-order dispersion removed [µm]'),
-                          (axs[1, 2], 'e3', 'εnx, 3rd-order dispersion removed [µm]'), (axs[1, 3], 'scor', 'spike slice ε, corrected [µm]')):
+    for a, key, title in ((axs[1, 1], 'total', 'total ⟨ΔE⟩ [MeV]'), (axs[1, 2], 'e0', 'εnx, projected (nothing removed) [µm]'),
+                          (axs[2, 0], 'e1', 'εnx, 1st-order dispersion removed [µm]'),
+                          (axs[2, 1], 'e3', 'εnx, 3rd-order dispersion removed [µm]'),
+                          (axs[2, 2], 'scor', 'spike slice ε, corrected [µm]')):
         for m, lab in MODELS:
             pts = [(f, R[m][f][key]) for f in F if R[m][f] is not None]
             if pts:
@@ -130,9 +133,8 @@ def main():
         a.grid(color='#eeeeea')
         for sp in ('top', 'right'):
             a.spines[sp].set_visible(False)
-    axs[1, 1].legend(frameon=False, fontsize=8)
-    fig.suptitle("BC20 on Sergei's beam: CSR vs the initial linear chirp — 2D, 2D without transverse force, 1D, Tao 1D",
-                 x=0.01, ha='left', fontsize=12)
+    axs[1, 2].legend(frameon=False, fontsize=8)
+    fig.suptitle("BC20 on Sergei's beam: CSR vs the initial linear chirp", x=0.01, ha='left', fontsize=12)
     fig.tight_layout(rect=(0, 0, 1, 0.95))
     fig.savefig(os.path.join(RES, 'scan_chirp.png'), dpi=130)
     print('wrote', os.path.join(RES, 'scan_chirp.png'))
