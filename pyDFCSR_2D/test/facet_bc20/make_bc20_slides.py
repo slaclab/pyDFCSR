@@ -111,6 +111,30 @@ def table(slide, x, y, w, rows, col_w, size=12, row_h=0.36):
     return t
 
 
+def model_table(slide, x, y, w, rows, col_w, kinds, size=12, row_h=0.4, bold_col=None, total_row=False):
+    """A table with 1D model columns light blue and 2D ones light red (kinds: per column '', 'g', 'b', 'r')."""
+    t = table(slide, x, y, w, rows, col_w, size=size, row_h=row_h)
+    BLUE, BLUEH = RGBColor(0xE3, 0xEE, 0xFA), RGBColor(0x2A, 0x78, 0xD6)
+    PINK, PINKH = RGBColor(0xF9, 0xE1, 0xE4), RGBColor(0xA4, 0x00, 0x1D)
+    for j, k in enumerate(kinds):
+        if not k:
+            continue
+        for i in range(len(rows)):
+            c = t.cell(i, j)
+            c.fill.solid()
+            c.fill.fore_color.rgb = ({'b': BLUEH, 'r': PINKH, 'g': RGBColor(0x66, 0x66, 0x66)}[k] if i == 0 else
+                                     {'b': BLUE, 'r': PINK, 'g': GREY}[k])
+            if i > 0 and (j == bold_col or (total_row and i == len(rows) - 1)):
+                for p in c.text_frame.paragraphs:
+                    for run in p.runs:
+                        run.font.bold = True
+    if total_row:
+        for p in t.cell(len(rows) - 1, 0).text_frame.paragraphs:
+            for run in p.runs:
+                run.font.bold = True
+    return t
+
+
 # 1 ------------------------------------------------------------------------------------------------ title
 s = prs.slides.add_slide(L_TITLE)
 s.shapes.title.text = '2D vs 1D CSR in FACET-II BC20\nand a 4-dipole chicane'
@@ -234,6 +258,35 @@ callout(s, 0.4, 6.05, 12.5, 0.95, [
      '(1%) but removes 40–100% of the CSR emittance growth and centroid kick (projected: more than all of it — 2D ends '
      'below CSR off). The x-dependent kinetic-energy kick and the transverse force cancel through the achromat '
      '(Lee / Li–Derbenev); a 1D code has neither, so it lands next to the "2D, no transverse force" column.', dict(size=12.5))], size=12.5)
+
+# 5c ----------------------------------------------------------------------------------------------- BC20 per element
+s = content_slide('BC20 nominal case: energy change per element',
+                  'CSR mean energy change [MeV] collected in each bend and in each section between bends (f = 1.00)')
+rows = [
+    ['section', 's [m]', '1D (pyDFCSR)', 'Tao 1D', '2D, no F⊥', '2D'],
+    ['B1LE', '0.00 – 1.06', '−0.003', '−0.021', '−0.010', '−0.010'],
+    ['drifts, quads (D1…DXC1B)', '1.06 – 10.41', '−0.132', '−0.140', '−0.037', '−0.037'],
+    ['B2LE', '10.41 – 12.24', '−0.031', '−0.049', '−0.028', '−0.028'],
+    ['drifts, quads, sextupoles (D3E…D7E1)', '12.24 – 23.62', '−0.193', '−0.203', '−0.236', '−0.236'],
+    ['B3LE', '23.62 – 24.15', '0.000', '−0.008', '−0.051', '−0.051'],
+    ['drift (D8E)', '24.15 – 24.94', '−0.004', '−0.010', '−0.052', '−0.052'],
+    ['B3RE', '24.94 – 25.47', '0.000', '−0.018', '−0.058', '−0.059'],
+    ['drifts, quads, sextupoles, Q2ER (D7E2…D3E)', '25.47 – 36.84', '−0.175', '−0.267', '−0.290', '−0.291'],
+    ['B2RE (spike forms)', '36.84 – 38.67', '−0.812', '−0.848', '−1.952', '−1.933'],
+    ['drift + wiggler (DTCWIG…D1ET2B)', '38.67 – 48.02', '−2.246', '−2.234', '−2.046', '−2.004'],
+    ['B1RE', '48.02 – 49.08', '−3.683', '−3.846', '−3.938', '−4.089'],
+    ['total', '0 – 49.08', '−7.281', '−7.645', '−8.700', '−8.789'],
+]
+model_table(s, 0.5, 1.7, 9.0, rows, [3.55, 1.45, 1.1, 0.95, 1.0, 0.95], ['', '', 'b', 'b', 'r', 'r'], size=11,
+            row_h=0.37, bold_col=5, total_row=True)
+textbox(s, 9.75, 1.75, 3.35, 5.3, [
+    ('B2RE: 2D 2.4× the 1D loss — the tilted, dispersed beam where the spike forms', B),
+    ('B3LE, B3RE and the drift between: 1D ≈ 0, 2D −0.16 MeV (long tilted bunch)', B),
+    ('drift + wiggler: 2D 10% below 1D', B),
+    ('B1RE: 2D 11% above 1D', B),
+    ('F⊥ changes no section by more than 4% (B1RE)', B),
+    ('Tao and pyDFCSR 1D agree to 1–5% from B2RE on; before Q2ER Tao loses 0.17 MeV more (§7e, open)',
+     dict(bullet=True, color=MUTED))], size=12.5)
 
 # 6 ------------------------------------------------------------------------------------------------ BC20 scan energies
 s = content_slide('BC20 chirp scan: energy loss and emittance',
@@ -372,6 +425,32 @@ callout(s, 0.9, 6.05, 11.5, 0.95, [
      'compression (f = 1.12) the same ordering holds, 2D 19.7 < 1D 24.4 < no-F⊥ 32.4 µm (3rd order).', dict(size=12.5))],
     size=12.5)
 
+# 9c ----------------------------------------------------------------------------------------------- chicane per element
+s = content_slide('Chicane nominal case: energy change per element',
+                  'CSR mean energy change [keV] collected in each element (f = 1.00; 2D at the ±11σ x window)')
+rows = [
+    ['element', 'L [m]', '1D (pyDFCSR)', '2D, no F⊥', '2D', '2D / 1D'],
+    ['D0', '0.10', '0.0', '0.0', '0.0', '—'],
+    ['B1 (bend)', '0.50', '−2.6', '−3.2', '−3.2', '1.2'],
+    ['D1', '5.01', '−66.1', '−56.5', '−56.5', '0.85'],
+    ['B2 (bend)', '0.50', '−9.6', '−113.0', '−112.9', '11.8'],
+    ['D2', '1.00', '−67.9', '−58.7', '−58.6', '0.86'],
+    ['B3 (bend)', '0.50', '−128.6', '−607.8', '−606.3', '4.7'],
+    ['D3', '5.01', '−930.7', '−1417.6', '−1422.7', '1.53'],
+    ['B4 (bend)', '0.50', '−342.0', '−249.1', '−258.5', '0.76'],
+    ['Df', '0.20', '−174.7', '−166.5', '−168.7', '0.97'],
+    ['total', '13.31', '−1722', '−2672', '−2687', '1.56'],
+]
+model_table(s, 0.6, 1.75, 8.2, rows, [2.0, 1.0, 1.55, 1.35, 1.2, 1.1], ['', '', 'b', 'r', 'r', ''], size=12.5,
+            row_h=0.42, bold_col=4, total_row=True)
+textbox(s, 9.05, 1.8, 4.05, 5.2, [
+    ('B1, D1, D2: 1D ≈ 2D (beam not yet tilted)', B),
+    ('B2 and B3: 2D 12× and 5× the 1D loss — the dispersed, tilted beam (dx/dz large) radiates as a 2D ribbon, '
+     '1D sees only λ(z)', B),
+    ('D3 (drift after B3): 2D 1.5×, the 2D exit transient of B3', B),
+    ('B4: 2D 24% below 1D (the bunch is short, 20 µm: Derbenev suppression)', B),
+    ('F⊥: ≤ 4% in any element (B4); the energy is set by the longitudinal wake', B)], size=12.5)
+
 # 10 ----------------------------------------------------------------------------------------------- chicane scan
 s = content_slide('4-dipole chicane: chirp scan')
 picture(s, os.path.join(CH, 'chicane_scan_props.png'), 0.3, 1.3, w=8.6)
@@ -458,10 +537,10 @@ table(s, 0.5, 3.4, 7.2, [
 ], [2.85, 1.45, 2.9], size=11, row_h=0.62)
 callout(s, 7.95, 3.4, 4.9, 3.6, [
     ('What each test checks', dict(bold=True)),
-    ('Eq. 42 vs code (slide 18): the bare force, i.e. Talman\'s force itself — not the cancellation', B),
-    ('Achromat (BC20, chicane; slides 6, 11): the x-dependent ΔE, turned into x, x′ by the dispersion, and F⊥ cancel — 2D '
+    ('Eq. 42 vs code (slide 20): the bare force, i.e. Talman\'s force itself — not the cancellation', B),
+    ('Achromat (BC20, chicane; slides 6, 12): the x-dependent ΔE, turned into x, x′ by the dispersion, and F⊥ cancel — 2D '
      'growth ≈ ½ of "no F⊥"', B),
-    ('Single bend + drift (slide 17): no closure — F⊥\'s kick stays in x′, the potential part stays in δ (Li\'s "pseudo '
+    ('Single bend + drift (slide 19): no closure — F⊥\'s kick stays in x′, the potential part stays in δ (Li\'s "pseudo '
      'energy spread") → the uncancelled Talman force', B),
     ('Not yet done: the particle-level test, Δδ(x) at the exit vs −eφ(x), and x′ in canonical variables → −2eκλ',
      dict(bullet=True, color=MUTED))], size=12)
