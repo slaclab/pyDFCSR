@@ -424,6 +424,52 @@ callout(s, 6.9, 1.7, 5.9, 5.0, [
     ('BC20 and the chicane (achromats): the pair halves the emittance growth and the centroid kick; 2D without F⊥ ≈ 1D', B),
     ('Next: a single dipole — not an achromat', dict(bullet=True, bold=True))], size=13.5)
 
+# 12b ---------------------------------------------------------------------------------------------- formulas
+FM = os.path.join(RES, 'slides_bc20')         # talman_formulas.py
+s = content_slide("Talman's force and Stupakov's formula", 'Gaussian units as in the sources; κ = 1/R, u = s − ct, λ normalised')
+textbox(s, 0.5, 1.6, 12.3, 0.4, [('Talman (1986): unshielded line charge on a circle, offset x (Lee 1990, Eq. 42) — '
+                                   'centrifugal, γ-independent, log-singular', dict(size=13, color=MUTED))])
+picture(s, os.path.join(FM, 'talman_line.png'), 0.8, 1.95, h=0.45)
+textbox(s, 0.5, 2.5, 12.3, 0.4, [('For a bunch (Derbenev & Shiltsev 1996, Eq. 48): the logarithm of the overtaking distance '
+                                   'r_o ~ (σs²R)^{1/3} over the beam size', dict(size=13, color=MUTED))])
+picture(s, os.path.join(FM, 'talman_bunch.png'), 0.8, 2.85, h=0.62)
+textbox(s, 0.5, 3.6, 12.3, 0.4, [('Stupakov 2022 (PRAB 25, 014401), Eq. 42: the steady-state transverse Lorentz force on a '
+                                   'Gaussian bunch (from Eq. 27, which pyDFCSR computes)', dict(size=13, color=MUTED))])
+picture(s, os.path.join(FM, 'stupakov42.png'), 0.55, 4.0, w=11.9)
+picture(s, os.path.join(FM, 'stupakovG.png'), 0.8, 4.75, h=0.55)
+callout(s, 0.5, 5.55, 12.3, 1.45, [
+    ('The first term of Eq. 42 is Talman\'s logarithm, ln(r_o/σ⊥) with r_o ~ (σz²R)^{1/3}; the rest are O(1) constants, the '
+     'transverse profile G and the history integral (∝ λ′). G(x,y) (Eq. 41) is the profile average of −ln(|r−r′|²/σ⊥²); '
+     'pyDFCSR\'s beam is flat (2D), hence Eq. 44.', B),
+    ('In the code\'s units: F⊥ [MeV/m] = 8.98755×10³ · Q[C] · (the bracket), the same CSR scaling as the longitudinal wake.', B)],
+    size=12.5)
+
+# 12c ---------------------------------------------------------------------------------------------- Eq. 42 and the cancellation
+s = content_slide('Eq. 42 and the cancellation', 'Stupakov 2022 Sec. II: s as time, canonical energy H = γmc² + eφ')
+picture(s, os.path.join(FM, 'eom.png'), 0.8, 1.65, h=0.6)
+picture(s, os.path.join(FM, 'lee.png'), 9.6, 1.7, h=0.48)
+textbox(s, 9.45, 2.2, 3.6, 0.4, [('Lee 1990: the kinetic energy changes along the beam\'s potential', dict(size=11, color=MUTED))])
+picture(s, os.path.join(FM, 'renorm.png'), 0.8, 2.75, h=0.4)
+table(s, 0.5, 3.4, 7.2, [
+    ['term', 'Talman log?', 'in pyDFCSR'],
+    ['e(E_x − B_y): the Lorentz force, Eq. 42', 'yes, centrifugal', 'F⊥ (2D transverse); matches Eq. 42 to < 1%'],
+    ['−κeφ: potential part of the dispersion term', 'yes, opposite sign', 'inside W = v·E (kinetic ΔE), via its x dependence'],
+    ['sum: the renormalized force', 'no → −2eκλ', 'not added; must emerge from the tracking'],
+], [2.85, 1.45, 2.9], size=11, row_h=0.62)
+callout(s, 7.95, 3.4, 4.9, 3.6, [
+    ('What each test checks', dict(bold=True)),
+    ('Eq. 42 vs code (slide 18): the bare force, i.e. Talman\'s force itself — not the cancellation', B),
+    ('Achromat (BC20, chicane; slides 6, 11): the x-dependent ΔE, turned into x, x′ by the dispersion, and F⊥ cancel — 2D '
+     'growth ≈ ½ of "no F⊥"', B),
+    ('Single bend + drift (slide 17): no closure — F⊥\'s kick stays in x′, the potential part stays in δ (Li\'s "pseudo '
+     'energy spread") → the uncancelled Talman force', B),
+    ('Not yet done: the particle-level test, Δδ(x) at the exit vs −eφ(x), and x′ in canonical variables → −2eκλ',
+     dict(bullet=True, color=MUTED))], size=12)
+textbox(s, 0.5, 6.0, 7.2, 1.1, [
+    ('A code is consistent if it uses kinetic ΔE with the full transverse Lorentz force (pyDFCSR, TraFiC4, CSRtrack 3D) '
+     'or canonical ΔH with the renormalized force; mixing them (kinetic ΔE without F⊥, as "2D, no F⊥", or a 1D wake plus −2eκλ) double-counts '
+     'or omits eφ/R.', dict(size=12, color=MUTED))])
+
 # 13 ----------------------------------------------------------------------------------------------- single dipole
 s = content_slide('Single dipole: where the transverse force shows',
                   'R = 10 m, σz 20 µm, 5 GeV, 1 nC, no chirp; 1 m drift after; top: length scan; bottom: beam-size scan')
