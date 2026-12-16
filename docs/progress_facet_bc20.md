@@ -1600,3 +1600,79 @@ initial value, used as the reference; rms ΔE not available):
   pedestal sets, and after B2RE the spike is a thin tilted ribbon much narrower in ξ, so 0.1σξ may be coarse
   for the ribbon whose coherent radiation reaches the spike in the drift. Ladder to 0.0125σ (cells 0.05σ and
   0.025σ) running.
+
+**Stage 6 (2026-12-15, later): smoothness, and the final recipe.**
+- z cap 0.025 roughened the long bunch (the 20k beam's frozen sampling structure); cap 0.05 is within 0.5% in
+  B2RE and 1% in εnx of 0.025 and is smooth.
+- The x′ band half-width is proportional to the deposition window (`bands.py`: 0.5 (u_end − u_start) σξ margin),
+  so a wider window spreads the same x′ nodes over a wider band: at ±11σ with 100 x′ nodes the error-based
+  refinement missed columns at the B1LE exit (isolated one-column spikes). 220 x′ nodes (scaled with the window)
+  remove them; the window effect on B2RE stays (7σ −1.897, 11σ −1.973, 15σ −1.988 MeV with x′ scaled): real
+  far-ξ charge, converged at 11σ.
+- x smoothing below 0.1σ is noise-dominated at 1M particles (0.05σ cells and finer: total −7.6 … −9.2 MeV,
+  roughness ×4–6); 0.1σ kept, the 0.1 → 0.05σ drift shift (~4.5%, not shot noise: the same at 2M and 4M) is a
+  systematic.
+- `mesh_x_quantile` 0.01 and the 40 × 160 mesh (C3_m40): energies within 0.4% of C2_xp, checkerboards halved, the
+  tail arc after B2RE resolved. **Final recipe C3_m40:** quantile frame, 1200 z bins, z smoothing 26 bins capped at
+  0.05 FWHM, ±11σ x window with 220 bins (x smoothing 0.1σ), 220 x′ nodes, mesh 40 × 160 on the 1%/0.1% quantiles,
+  kick_tol 0.005 with 5 cm exit kicks (292 kicks), prehistory 45 m. 75 min per run on one A100 (4 per node).
+  Result at the nominal chirp: −8.79 MeV, εnx 14.69 / 9.22 µm (1st / 3rd order).
+- 1D: `CSR_1D.smooth_frac` (new, csr1d.py) gives 1D the 2D recipe's z smoothing (Gaussian, 26/1200 of the quantile
+  window, capped at 0.05 of the peak FWHM). The old 1D (peak 20/FWHM, Savitzky–Golay 2) was rough in B2LE, B3LE,
+  B3RE and at the start of B2RE (10–17 µm bins on the 20k beam's shot noise); the energies move ≤ 0.4%.
+
+Figures: `bc20_wake_maps_long_C3_m40.png`, `bc20_wake_zproj_2d_vs_1d_C3_m40_d1_g.png`, `bc20_tailband_39.98.png`.
+
+## 13. Chirp scan on Sergei's beam: 1D, 2D, 2D without the transverse force (2026-12-15)
+
+**Setup.** Sergei's beam with its linear chirp scaled, pz → pz + (f − 1) H0 (z − ⟨z⟩), H0 = 78.04 1/m (`chirp.py`;
+everything else in the beam kept), f = 0.90 … 1.10. 2D and 2D without the transverse force with C3_m40 (14 runs,
+four Perlmutter nodes, 75 min), 1D `d1_g`, CSR off (the per-particle reference), and Tao's 1D CSR at n_bin 1024 on
+the original 20k beam (`tao_bc20.py tao_csr_nb1024_chirp<f>`, `tao_off_chirp<f>`; f = 1 reproduces November's
+−7.644 MeV). The ENDBC20 beams were then tracked to the end of the line with Tao, no collective effects
+(`tao_transport.py`; the openPMD conversion returns z and pz to 1e-19 m / 1e-16). Scripts `scan_compare.py`,
+`scan_plots.py`, `scan_transport_plots.py`, `phase_space_compare.py`; tables `scan_chirp.txt`,
+`scan_chirp_props.txt`, `scan_transport.txt`; figures `scan_chirp.png`, `scan_chirp_props.png`,
+`scan_current_profiles.png`, `scan_transport.png`, `scan_transport_spectra.png`.
+
+**Mechanism, in short.** The 2D wake in B2RE is 1.5–3× the line-charge wake (the tilted beam), so 2D loses
+15–35% more energy at every chirp. The transverse force barely changes the energy but cancels much of the
+emittance growth and of the CSR centroid kick: 2D without it tracks 1D in emittance and kicks the centroid 2×
+harder than 2D. So a 1D model overestimates the emittance growth and the BPM signal while underestimating the
+energy loss.
+
+| f | I_pk off [kA] | ⟨ΔE⟩ 2D / noT / 1D / Tao [MeV] | εnx 3rd 2D / noT / 1D / off [µm] | εnx at IPWS1 projected 2D / noT / 1D / off [µm] |
+|---|---|---|---|---|
+| 0.90 | 20.5 | −2.37 / −2.41 / −1.78 / −2.14 | 6.5 / 6.6 / 6.8 / 6.7 | 16.7 / 18.4 / 18.4 / 17.3 |
+| 0.95 | 51.8 | −4.57 / −4.79 / −3.53 / −3.80 | 6.8 / 7.5 / 7.9 / 7.0 | 18.2 / 25.5 / 25.6 / 19.4 |
+| 0.98 | 72.7 | −8.14 / −8.15 / −7.07 / −7.29 | 8.0 / 10.1 / 11.0 / 7.1 | 26.5 / 43.7 / 43.1 / 20.8 |
+| 1.00 | 48.1 | −8.79 / −8.70 / −7.28 / −7.65 | 9.2 / 11.2 / 12.0 / 7.2 | 33.1 / 50.2 / 50.0 / 21.8 |
+| 1.02 | 44.7 | −9.21 / −9.14 / −7.67 / −8.10 | 11.3 / 13.3 / 13.2 / 7.4 | 41.6 / 57.1 / 54.9 / 22.9 |
+| 1.05 | 42.5 | −9.12 / −8.95 / −7.77 / −8.16 | 11.9 / 13.7 / 13.2 / 7.5 | 42.2 / 55.8 / 51.3 / 24.7 |
+| 1.10 | 37.2 | −7.57 / −7.52 / −6.47 / −6.77 | 11.0 / 12.7 / 11.9 / 7.8 | 39.0 / 50.5 / 45.4 / 28.1 |
+
+- **1D vs Tao:** within 1–5% per segment after Q2ER at every chirp; the total differs by 0.3–0.4 MeV, mostly the
+  open → Q2ER gap of §7e (Tao −0.71, pyDFCSR −0.54 MeV).
+- **Energy loss:** the 2D excess is in B2RE (1.5–3×). In the drift after B2RE 2D loses less than 1D on
+  under-compressed beams (f ≤ 0.95: −0.35 vs −0.65 MeV), the same from f = 1. 2D with and without the transverse
+  force agree to 2–5%.
+- **Emittance:** the CSR growth (3rd order) peaks at f ≈ 1.02–1.05, past maximum compression (f = 0.98). 2D grows
+  about half as much as 1D or 2D without the transverse force. Projected (what a quad scan sees), at the IP:
+  2D 33 µm, 1D 50 µm, CSR off 22 µm at f = 1; for f ≤ 0.95 2D stays at the CSR-off value.
+- **rms energy spread:** CSR lowers it by 1–4 MeV in every model (the larger loss at the head takes out chirp);
+  not a discriminator. Slice energy spread: dominated by the folded phase space of the over-compressed beam
+  (2 → 45 MeV over the scan), CSR ≤ 10–20%, 2D and 1D within ~10%.
+- **At the current peak:** CSR lowers the maximum current at f = 0.98 from 73 to 62–67 kA; the peak slice loses
+  3–25% more in 2D; its slice εnx stays near CSR off in 2D near maximum compression and grows up to 2× in 1D.
+- **BPMs (M4FF, M5FF, M1EX, M3EX):** R16 from ENDBC20 is ~0, so they see the CSR-induced ENDBC20 centroid
+  (Δx₀, Δx′₀), not the energy: Δx/η·E gives −4 … −22 MeV against the true −2.4 … −9.2. The four-BPM fit recovers
+  (Δx₀, Δx′₀) to ~5% (dotted vs solid in `scan_transport.png`), and that is a model test: 2D without the transverse
+  force kicks the centroid ~2× harder than 2D (f = 1: Δx′₀ −20 vs −12 µrad), 1D in between (−14 µrad).
+- **Dump-screen spectrum (PDUMP):** rms 0.75–0.89 mm, all models within 1–4% of each other: not a discriminator.
+
+**Measurable discriminators, ranked:** the projected horizontal emittance at the IP vs chirp (2D vs 1D up to 40%
+apart around maximum compression), the ENDBC20 centroid angle from the four BPMs vs chirp (the transverse force
+halves it), the spike slice emittance (deflecting cavity + quad scan). Caveats: the experimental chirp knob is the
+L2 phase (also changes the nonlinear chirp and upstream wakes; Sergei's `run_L2` needs FACET2_S2E); wakes, ISR and
+space charge in BC20 and the sextupole settings also move the emittance, so compare changes with chirp; the 1M
+beam is upsampled from 20k.
