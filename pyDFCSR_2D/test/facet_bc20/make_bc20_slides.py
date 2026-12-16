@@ -238,19 +238,54 @@ callout(s, 0.4, 6.05, 12.5, 0.95, [
 # 6 ------------------------------------------------------------------------------------------------ BC20 scan energies
 s = content_slide('BC20 chirp scan: energy loss and emittance',
                   'Linear chirp scaled by f (h₀ = 78.0 m⁻¹); each run vs its own CSR-off run (same particles)')
-picture(s, os.path.join(BC, 'scan_chirp.png'), 0.5, 1.6, h=5.75)
-table(s, 7.95, 1.65, 5.25, [
-    ['f', '⟨ΔE⟩ [MeV]\n2D / noT / 1D', 'εnx projected\n2D / noT / 1D (off)', 'εnx 3rd order\n2D / noT / 1D'],
-    ['0.90', '−2.37 / −2.41 / −1.78', '24.4 / 20.2 / 21.6 (27.7)', '6.5 / 6.6 / 6.8'],
-    ['0.95', '−4.57 / −4.79 / −3.53', '26.3 / 23.3 / 24.5 (30.9)', '6.8 / 7.5 / 7.9'],
-    ['0.98', '−8.14 / −8.15 / −7.07', '26.1 / 36.1 / 36.9 (32.9)', '8.0 / 10.1 / 11.0'],
-    ['1.00', '−8.79 / −8.70 / −7.28', '30.6 / 42.0 / 42.5 (34.2)', '9.2 / 11.2 / 12.0'],
-    ['1.02', '−9.21 / −9.14 / −7.67', '37.5 / 48.8 / 47.1 (35.6)', '11.3 / 13.3 / 13.2'],
-    ['1.05', '−9.12 / −8.95 / −7.77', '38.7 / 48.2 / 45.2 (37.8)', '11.9 / 13.7 / 13.2'],
-    ['1.10', '−7.57 / −7.52 / −6.47', '36.9 / 44.1 / 40.5 (41.7)', '11.0 / 12.7 / 11.9'],
-], [0.5, 1.6, 1.85, 1.3], size=9.5, row_h=0.37)
-textbox(s, 7.95, 5.0, 5.25, 2.0, [
-    ('µm; CSR off, 3rd order: 6.7–7.8 µm', dict(size=10.5, color=MUTED)),
+picture(s, os.path.join(BC, 'scan_chirp.png'), 0.15, 1.65, h=5.2)
+rows = [
+    ['', '⟨ΔE⟩ [MeV]', '', '', '', 'εnx projected [µm]', '', '', '', ''],
+    ['f', '1D', 'Tao', 'no F⊥', '2D', 'off', '1D', 'Tao', 'no F⊥', '2D'],
+    ['0.90', '−1.78', '−2.14', '−2.41', '−2.37', '27.7', '21.6', '22.5', '20.2', '24.4'],
+    ['0.95', '−3.53', '−3.80', '−4.79', '−4.57', '30.9', '24.5', '25.4', '23.3', '26.3'],
+    ['0.98', '−7.07', '−7.29', '−8.15', '−8.14', '32.9', '36.9', '36.7', '36.1', '26.1'],
+    ['1.00', '−7.28', '−7.65', '−8.70', '−8.79', '34.2', '42.5', '42.3', '42.0', '30.6'],
+    ['1.02', '−7.67', '−8.10', '−9.14', '−9.21', '35.6', '47.1', '47.1', '48.8', '37.5'],
+    ['1.05', '−7.77', '−8.16', '−8.95', '−9.12', '37.8', '45.2', '46.3', '48.2', '38.7'],
+    ['1.10', '−6.47', '−6.77', '−7.52', '−7.57', '41.7', '40.5', '41.2', '44.1', '36.9'],
+]
+t = table(s, 6.6, 1.65, 6.55, rows, [0.52] + [0.67] * 4 + [0.6] + [0.67] * 4, size=10.5, row_h=0.37)
+for i in range(len(rows)):
+    for j in range(10):
+        t.cell(i, j).margin_left = t.cell(i, j).margin_right = Emu(40000)
+t.cell(0, 1).merge(t.cell(0, 4))
+t.cell(0, 5).merge(t.cell(0, 9))
+BLUE, BLUEH = RGBColor(0xE3, 0xEE, 0xFA), RGBColor(0x2A, 0x78, 0xD6)
+PINK, PINKH = RGBColor(0xF9, 0xE1, 0xE4), RGBColor(0xA4, 0x00, 0x1D)
+GREYH = RGBColor(0x66, 0x66, 0x66)
+kind = {1: 'b', 2: 'b', 3: 'r', 4: 'r', 5: 'g', 6: 'b', 7: 'b', 8: 'r', 9: 'r'}
+for j, k in kind.items():
+    for i in range(1, len(rows)):
+        c = t.cell(i, j)
+        c.fill.solid()
+        if i == 1:
+            c.fill.fore_color.rgb = {'b': BLUEH, 'r': PINKH, 'g': GREYH}[k]
+            for p in c.text_frame.paragraphs:
+                for run in p.runs:
+                    run.font.bold = True
+                    run.font.color.rgb = RGBColor(0xff, 0xff, 0xff)
+        else:
+            c.fill.fore_color.rgb = {'b': BLUE, 'r': PINK, 'g': GREY}[k]
+            if j in (4, 9):
+                for p in c.text_frame.paragraphs:
+                    for run in p.runs:
+                        run.font.bold = True
+c = t.cell(1, 0)
+for p in c.text_frame.paragraphs:
+    for run in p.runs:
+        run.font.bold = True
+        run.font.color.rgb = RGBColor(0xff, 0xff, 0xff)
+c.fill.solid()
+c.fill.fore_color.rgb = RED
+textbox(s, 6.6, 5.15, 6.55, 1.9, [
+    ('blue: 1D models (pyDFCSR, Tao); red: 2D without (no F⊥) and with the transverse force; CSR off grey',
+     dict(size=10.5, color=MUTED)),
     ('2D loses 15–35% more than 1D; the excess is in B2RE (1.5–3×)', B),
     ('projected εnx: 2D at or below CSR off up to f = 1.00, 1D and no-T 25–30% above from f = 0.98', B),
     ('transverse force: energy ≤ 5%, emittance growth ×½', B)], size=11.5)
