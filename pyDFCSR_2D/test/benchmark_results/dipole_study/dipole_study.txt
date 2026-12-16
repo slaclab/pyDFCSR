@@ -1,0 +1,41 @@
+single dipole, R = 10.0 m, sigma_z = 20 um, L_f = 0.363 m; energies in keV, emittances in um, dx in um, dx' in urad (CSR on - CSR off)
+L0.5    L/L_f  0.5  Derbenev 0.126  off: eps 1.001 / 0.998 / 0.998, sigma_z 20.3
+   2D                       dE(B exit)    +0.87  dE(end)   -77.27  eps 2.099 / 1.970 / 1.790  dx   +2.93  dx'  +2.830
+   2D, no transverse force  dE(B exit)    +0.86  dE(end)   -77.32  eps 1.013 / 0.997 / 0.926  dx   +0.00  dx'  +0.004
+   1D                       dE(B exit)    -5.57  dE(end)  -397.87  eps 1.006 / 0.998 / 0.995  dx   -0.00  dx'  -0.003
+L1      L/L_f  1.0  Derbenev 0.126  off: eps 1.008 / 0.998 / 0.998, sigma_z 21.3
+   2D                       dE(B exit)  -143.17  dE(end)  -555.49  eps 2.822 / 2.528 / 2.468  dx   +5.61  dx'  +4.839
+   2D, no transverse force  dE(B exit)  -143.22  dE(end)  -555.53  eps 1.635 / 1.173 / 1.121  dx   -0.17  dx'  -0.167
+   1D                       dE(B exit)  -162.07  dE(end)  -624.86  eps 1.561 / 1.165 / 1.138  dx   -0.23  dx'  -0.220
+L2      L/L_f  2.0  Derbenev 0.126  off: eps 1.038 / 0.998 / 0.998, sigma_z 24.7
+   2D                       dE(B exit)  -489.28  dE(end)  -867.08  eps 4.898 / 4.519 / 4.283  dx   +9.62  dx'  +6.754
+   2D, no transverse force  dE(B exit)  -489.42  dE(end)  -866.90  eps 6.532 / 1.858 / 1.773  dx   -2.92  dx'  -2.500
+   1D                       dE(B exit)  -553.74  dE(end)  -930.98  eps 6.320 / 2.115 / 2.035  dx   -3.34  dx'  -2.858
+L4      L/L_f  4.0  Derbenev 0.126  off: eps 1.148 / 0.998 / 0.998, sigma_z 35.2
+   2D                       dE(B exit)  -943.15  dE(end) -1190.45  eps 17.274 / 8.761 / 8.349  dx  +11.00  dx'  +3.899
+   2D, no transverse force  dE(B exit)  -943.74  dE(end) -1190.37  eps 24.195 / 5.296 / 5.029  dx  -18.88  dx' -13.156
+   1D                       dE(B exit) -1099.30  dE(end) -1348.31  eps 24.284 / 5.875 / 5.657  dx  -21.62  dx' -15.083
+L8      L/L_f  8.0  Derbenev 0.126  off: eps 1.502 / 0.998 / 0.998, sigma_z 60.7
+   2D                       dE(B exit) -1404.83  dE(end) -1525.23  eps 60.488 / 18.704 / 17.966  dx  -19.86  dx' -18.632
+   2D, no transverse force  dE(B exit) -1407.94  dE(end) -1529.07  eps 74.401 / 14.505 / 13.749  dx  -96.40  dx' -47.789
+   1D                       dE(B exit) -1699.93  dE(end) -1832.73  eps 76.410 / 16.005 / 15.384  dx -112.63  dx' -56.213
+L10     L/L_f 10.0  Derbenev 0.126  off: eps 1.712 / 0.998 / 0.998, sigma_z 73.9
+   2D                       dE(B exit) -1544.17  dE(end) -1636.57  eps 86.386 / 24.014 / 23.035  dx  -56.78  dx' -35.318
+   2D, no transverse force  dE(B exit) -1549.64  dE(end) -1639.56  eps 102.973 / 19.668 / 18.610  dx -159.33  dx' -68.638
+   1D                       dE(B exit) -1889.84  dE(end) -1998.51  eps 106.819 / 21.885 / 20.986  dx -188.12  dx' -81.688
+sx50    L/L_f  2.0  Derbenev 0.031  off: eps 1.001 / 0.998 / 0.998, sigma_z 20.3
+   2D                       dE(B exit)  -613.12  dE(end) -1084.12  eps 1.999 / 1.947 / 1.924  dx  +17.12  dx' +12.058
+   2D, no transverse force  dE(B exit)  -613.79  dE(end) -1084.07  eps 2.028 / 1.084 / 1.070  dx   -3.55  dx'  -3.038
+   1D                       dE(B exit)  -634.10  dE(end) -1105.84  eps 1.982 / 1.090 / 1.085  dx   -3.69  dx'  -3.158
+sx500   L/L_f  2.0  Derbenev 0.315  off: eps 1.225 / 0.998 / 0.998, sigma_z 41.5
+   2D                       dE(B exit)  -270.58  dE(end)  -479.61  eps 9.631 / 7.807 / 7.378  dx   +6.54  dx'  +4.568
+   2D, no transverse force  dE(B exit)  -270.58  dE(end)  -479.43  eps 11.906 / 3.448 / 3.299  dx   -1.68  dx'  -1.447
+   1D                       dE(B exit)  -354.46  dE(end)  -562.37  eps 11.516 / 3.671 / 3.369  dx   -2.28  dx'  -1.943
+sx1000  L/L_f  2.0  Derbenev 0.630  off: eps 1.737 / 0.998 / 0.998, sigma_z 75.3
+   2D                       dE(B exit)   -93.98  dE(end)  -195.66  eps 14.471 / 10.742 / 10.147  dx   +4.84  dx'  +3.460
+   2D, no transverse force  dE(B exit)   -93.96  dE(end)  -195.56  eps 15.170 / 4.390 / 4.262  dx   -0.56  dx'  -0.501
+   1D                       dE(B exit)  -170.75  dE(end)  -274.51  eps 13.432 / 3.918 / 3.380  dx   -1.07  dx'  -0.915
+sx2000  L/L_f  2.0  Derbenev 1.260  off: eps 3.012 / 0.998 / 0.998, sigma_z 146.6
+   2D                       dE(B exit)   +18.13  dE(end)   -18.97  eps 21.235 / 13.660 / 12.352  dx   +3.58  dx'  +2.646
+   2D, no transverse force  dE(B exit)   +18.15  dE(end)   -18.94  eps 16.981 / 4.645 / 4.398  dx   +0.14  dx'  +0.109
+   1D                       dE(B exit)   -54.14  dE(end)  -102.73  eps 11.114 / 3.436 / 2.778  dx   -0.29  dx'  -0.251

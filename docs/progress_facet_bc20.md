@@ -1676,3 +1676,70 @@ halves it), the spike slice emittance (deflecting cavity + quad scan). Caveats: 
 L2 phase (also changes the nonlinear chirp and upstream wakes; Sergei's `run_L2` needs FACET2_S2E); wakes, ISR and
 space charge in BC20 and the sextupole settings also move the emittance, so compare changes with chirp; the 1M
 beam is upsampled from 20k.
+
+## 14. The same scan on the 4-dipole benchmark chicane, and a single-dipole study (2026-12-15)
+
+**Chicane setup** (`test/facet_bc20/run_chicane_scan.py`, `chicane_scan_plots.py`; results in
+`benchmark_results/chicane_scan/`). 5 GeV, 1 nC, σz 200 µm, 1M particles (distgen, Hammersley, so the same
+particles in every run); the chirp factor scales the z:pz shear, −180 f GeV/c/m; f = 0.80 … 1.15 spans 56 µm to
+maximum compression (f ≈ 1.12, 160 kA with CSR off; the 10 keV uncorrelated spread and the nonlinear terms limit
+it to ~2.5 µm core) and over-compression. 2D recipe: the BC20-converged settings where they carry over (quantile
+frame, 1200 z bins, z cap 0.05, mesh 40 × 160 on the 1 % quantiles, kick placement csr1d with 5 cm exit kicks)
+plus the chicane reference `2dRp` (prehistory 20 m, ±5σ x window, 100 x′ nodes, x smoothing 0.1σ). 1D with the 2D
+z smoothing. Spot checks at f = 1.10: 2400 z bins, 200 x′ nodes and 2.5 cm exit kicks move ⟨ΔE⟩ by ≤ 0.1% and
+εnx by ≤ 0.3%; **the ±7σ x window moves them by −3.8% / −2.9%** (as on BC20, the x window is the knob): ±9 and
+±11σ at f = 1.10 and ±7, ±11σ at f = 1.00 running; the scan below is provisional until then.
+
+| f | σz off | ⟨ΔE⟩ 2D / noT / 1D [MeV] | εnx 3rd 2D / noT / 1D (off 1.0) [µm] |
+|---|---|---|---|
+| 0.80 | 56 µm | −0.86 / −0.86 / −0.56 | 1.02 / 1.04 / 1.01 |
+| 0.90 | 38 µm | −1.35 / −1.35 / −0.84 | 1.04 / 1.07 / 1.03 |
+| 1.00 | 20 µm | −2.75 / −2.73 / −1.72 | 1.13 / 1.24 / 1.13 |
+| 1.05 | 12 µm | −5.49 / −5.31 / −3.78 | 1.55 / 1.85 / 1.54 |
+| 1.08 | 7 µm | −17.5 / −15.2 / −13.6 | 7.0 / 7.2 / 7.9 |
+| 1.10 | 4 µm | −35.0 / −31.6 / −32.4 | 15.5 / 18.0 / 17.9 |
+| 1.12 | 3.7 µm | −46.2 / −58.9 / −41.6 | 19.9 / 32.5 / 24.4 |
+| 1.15 | over | −16.0 / −13.7 / −10.8 | 4.9 / 5.4 / 4.0 |
+
+- 2D loses 1.5–1.6× the 1D energy on the long bunch and 1.1–1.3× near maximum compression; the excess is in B2,
+  B3 and D3 (f = 1: −113 / −606 / −1486 keV against −10 / −129 / −931), where the beam is dispersed and tilted;
+  B1 and D1 agree. The transverse force leaves the energy alone up to f = 1.10 and changes the compression at
+  f = 1.12 (peak current 196 kA without it, 159 with).
+- The CSR emittance growth is small up to f = 1.05 (≤ 0.5 µm on 1.0) and large near maximum compression; there
+  2D grows least, 1D more and 2D without the transverse force most (f = 1.12: 19.9 / 24.4 / 32.5 µm): the
+  transverse force again reduces the growth in this achromat, as on BC20.
+- Near maximum compression the spike is ~2 µm FWHM: the current and peak-slice numbers (0.5 µm bins) are at their
+  resolution there.
+
+**Single dipole** (`run_dipole_study.py`, `dipole_study_plots.py`; `benchmark_results/dipole_study/`). No chirp,
+5 GeV, 1 nC, σz 20 µm, εn 1 µm, R = 10 m (L_f = 0.363 m), 0.1 m drift + 20 m prehistory before, 1 m drift after.
+Length scan L = 0.5 … 10 L_f at σx 200 µm; beam-size scan σx 50 … 2000 µm (Derbenev σx/(σz^{2/3}R^{1/3}) 0.03 …
+1.26) at L = 2 L_f. 2D (chicane-scan recipe), 2D without the transverse force, 1D, CSR off. Note: R51 = −sin θ
+lengthens the bunch inside the bend by ~θ σx (CSR off, σz at the end 20 → 25 µm at 2 L_f / 200 µm, 147 µm at
+2 mm): the large-σx cases are tilted ribbons, not steady state.
+
+| | Derbenev 0.03 | 0.13 | 0.32 | 0.63 | 1.26 |
+|---|---|---|---|---|---|
+| 2D / 1D energy change (L = 2 L_f) | 0.98 | 0.93 | 0.85 | 0.71 | 0.18 |
+| CSR growth εnx 3rd [µm] 2D / noT / 1D | 0.93 / 0.07 / 0.09 | 3.29 / 0.78 / 1.04 | 6.38 / 2.30 / 2.37 | 9.15 / 3.26 / 2.38 | 11.4 / 3.40 / 1.78 |
+| centroid Δx′ [µrad] 2D / noT | +12.1 / −3.0 | +6.8 / −2.5 | +4.6 / −1.4 | +3.5 / −0.5 | +2.6 / +0.1 |
+
+| length L / L_f (σx 200 µm) | 0.5 | 1 | 2 | 4 | 8 | 10 |
+|---|---|---|---|---|---|---|
+| 2D / 1D energy change | 0.19 | 0.89 | 0.93 | 0.88 | 0.83 | 0.82 |
+| CSR growth εnx 3rd [µm] noT / 1D | −0.07 / 0.00 | 0.12 / 0.14 | 0.78 / 1.04 | 4.0 / 4.7 | 12.8 / 14.4 | 17.6 / 20.0 |
+| added by the transverse force (ε_2D − ε_noT) [µm] | +0.86 | +1.35 | +2.5 | +3.3 | +4.2 | +4.4 |
+| centroid Δx′ [µrad] 2D / noT / 1D | +2.8 / 0.0 / 0.0 | +4.8 / −0.2 / −0.2 | +6.8 / −2.5 / −2.9 | +3.9 / −13.2 / −15.1 | −18.6 / −47.8 / −56.2 | −35.3 / −68.6 / −81.7 |
+
+- The energy follows Derbenev's criterion (2D/1D 0.98 → 0.18) and is untouched by the transverse force (≤ 0.3%);
+  the 0.5 L_f dipole's 0.19 is the drift exit transient, which 1D overestimates.
+- **In a single dipole the transverse force adds emittance growth and an outward centroid kick**, opposite to the
+  chicane and BC20. The kick grows as the beam gets thinner (+12 µrad at 50 µm, +2.6 at 2 mm), the
+  ln(r_o/σx) dependence of Talman's centrifugal force; being ∝ λ(z) it spreads x′ along the bunch. The
+  Lee/Li–Derbenev cancellation pairs it with the kinetic-energy change in the beam's potential through an
+  achromat (talman_cancellation.md §3); a bend plus drift is not one, so the potential-energy offset stays in δ
+  and the kick in x′. In the chicane and BC20 the closed dispersion turns the pair into a net reduction.
+- Relatively, the transverse force matters less in long dipoles: its contribution grows slowly (+0.9 → +4.4 µm
+  over 0.5 → 10 L_f) while the dispersive growth from the energy loss grows ~L²; it dominates for L ≲ 2 L_f.
+- Not yet checked: the steady-state centroid kick against the Talman / Derbenev–Shiltsev analytic force, and its
+  dependence on the x deposition resolution.
