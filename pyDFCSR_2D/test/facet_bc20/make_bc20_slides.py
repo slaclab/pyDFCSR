@@ -203,32 +203,37 @@ textbox(s, 0.5, 6.15, 12.3, 0.9, [
 s = content_slide('BC20 nominal case: transverse-force cancellation',
                   'At ENDBC20 (IP: tracked on with Tao, no collective effects); every run vs CSR off on the same particles')
 rows = [
-    ['', 'CSR off', '1D', 'Tao 1D', '2D, no F⊥', '2D', 'F⊥ effect\n2D − no F⊥', 'cancelled\n(noF⊥−2D)/(noF⊥−off)'],
-    ['⟨ΔE⟩ [MeV]', '0', '−7.28', '−7.65', '−8.70', '−8.79', '−0.09', '— (energy ±1%)'],
-    ['εnx projected [µm]', '34.2', '42.5', '42.3', '42.0', '30.6', '−11.4', '147%'],
-    ['εnx, 1st-order η removed [µm]', '14.9', '20.7', '20.7', '20.6', '14.7', '−5.9', '104%'],
-    ['εnx, 3rd-order η removed [µm]', '7.2', '12.0', '11.9', '11.2', '9.2', '−2.0', '50%'],
-    ['peak-slice εnx [µm]', '7.6', '13.0', '11.4', '10.7', '7.7', '−3.0', '95%'],
-    ['centroid Δx at ENDBC20 [µm]', '0', '−13.5', '−16.2', '−22.7', '−11.7', '+11.0', '48%'],
-    ['centroid Δx′ at ENDBC20 [µrad]', '0', '−13.7', '−15.1', '−20.1', '−12.2', '+7.9', '39%'],
-    ['εnx projected at the IP (IPWS1) [µm]', '21.8', '50.0', '—', '50.2', '33.1', '−17.1', '60%'],
+    ['', 'CSR off', '1D (pyDFCSR)', 'Tao 1D', '2D, no transverse force', '2D'],
+    ['⟨ΔE⟩ [MeV]', '0', '−7.28', '−7.65', '−8.70', '−8.79'],
+    ['εnx projected [µm]', '34.2', '42.5', '42.3', '42.0', '30.6'],
+    ['εnx, 1st-order η removed [µm]', '14.9', '20.7', '20.7', '20.6', '14.7'],
+    ['εnx, 3rd-order η removed [µm]', '7.2', '12.0', '11.9', '11.2', '9.2'],
+    ['peak-slice εnx [µm]', '7.6', '13.0', '11.4', '10.7', '7.7'],
+    ['centroid Δx at ENDBC20 [µm]', '0', '−13.5', '−16.2', '−22.7', '−11.7'],
+    ['centroid Δx′ at ENDBC20 [µrad]', '0', '−13.7', '−15.1', '−20.1', '−12.2'],
+    ['εnx projected at the IP (IPWS1) [µm]', '21.8', '50.0', '—', '50.2', '33.1'],
 ]
-t = table(s, 0.4, 1.7, 12.5, rows, [3.05, 1.05, 1.0, 1.05, 1.25, 1.05, 1.55, 2.5], size=12.5, row_h=0.47)
-HL, HL2 = RGBColor(0xF5, 0xDD, 0xE1), RGBColor(0xFB, 0xEE, 0xF0)
-for i in range(1, len(rows)):
-    for j, col in ((5, HL2), (6, HL), (7, HL)):
+t = table(s, 0.4, 1.7, 12.5, rows, [3.7, 1.5, 1.75, 1.5, 2.3, 1.75], size=13, row_h=0.47)
+BLUE, BLUEH = RGBColor(0xE3, 0xEE, 0xFA), RGBColor(0x2A, 0x78, 0xD6)
+PINK, PINKH = RGBColor(0xF9, 0xE1, 0xE4), RGBColor(0xA4, 0x00, 0x1D)
+for j, (col, head) in ((2, (BLUE, BLUEH)), (3, (BLUE, BLUEH)), (4, (PINK, PINKH)), (5, (PINK, PINKH))):
+    for i in range(len(rows)):
         c = t.cell(i, j)
         c.fill.solid()
-        c.fill.fore_color.rgb = col
-        for p in c.text_frame.paragraphs:
-            for run in p.runs:
-                run.font.bold = True
-                run.font.color.rgb = RED if j == 7 and i > 1 else INK
+        c.fill.fore_color.rgb = head if i == 0 else col
+        if j == 5 and i > 0:
+            for p in c.text_frame.paragraphs:
+                for run in p.runs:
+                    run.font.bold = True
+for i in range(len(rows)):                          # CSR off: grey header
+    if i == 0:
+        t.cell(0, 1).fill.solid()
+        t.cell(0, 1).fill.fore_color.rgb = RGBColor(0x66, 0x66, 0x66)
 callout(s, 0.4, 6.05, 12.5, 0.95, [
     ('Without F⊥, 2D ≈ 1D in every transverse quantity, although its energy loss is 20% larger. Adding F⊥ leaves the energy '
      '(1%) but removes 40–100% of the CSR emittance growth and centroid kick (projected: more than all of it — 2D ends '
      'below CSR off). The x-dependent kinetic-energy kick and the transverse force cancel through the achromat '
-     '(Lee / Li–Derbenev); a 1D code has neither, so it lands on the "no F⊥" column.', dict(size=12.5))], size=12.5)
+     '(Lee / Li–Derbenev); a 1D code has neither, so it lands next to the "2D, no transverse force" column.', dict(size=12.5))], size=12.5)
 
 # 6 ------------------------------------------------------------------------------------------------ BC20 scan energies
 s = content_slide('BC20 chirp scan: energy loss and emittance',
