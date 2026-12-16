@@ -38,6 +38,14 @@ YAML: the same file as for CSR2D, plus an optional block
       bins_per_fwhm: 20
       max_bins: 20000
       nsmooth: 2            # Savitzky-Golay half-window in bins; <= 1 disables smoothing
+      smooth_frac: 0.0      # > 0: Gaussian smoothing of lambda instead, sigma = smooth_frac * the 2D
+                            # quantile window (z(1-q) - z(q)) (1 + 2 margin), q = smooth_quantile,
+                            # margin = smooth_margin, capped at smooth_res_fwhm * FWHM of the peak,
+                            # with bins of at most sigma / 4: the 2D recipe's z smoothing in 1D
+                            # (26 bins of a 1200-bin quantile window: smooth_frac 0.0217)
+      smooth_res_fwhm: 0.05
+      smooth_quantile: 0.005
+      smooth_margin: 0.1
       kick_interp: spline   # 'spline' (not-a-knot cubic, as MATLAB interp1 'spline') or 'linear'
       drift_cutoff: 0.0     # stop computing CSR this many |R*phi| past a bend exit; 0 = never
       record: false         # keep every kick's line density, geometry and wake in self.kicks
@@ -89,7 +97,7 @@ def bin_width(z, nbins, mode='extent', quantile=0.05, bins_per_fwhm=20):
     raise ValueError(f'bin_width: unknown mode {mode!r}')
 
 
-def line_density(z, nbins, n_electrons, nsmooth=2, ds=None):
+def line_density(z, nbins, n_electrons, nsmooth=2, ds=None, gauss_bins=0.0):
     """
     Bin z into a line density lambda(S) [electrons/m] and its derivative.
 
@@ -106,12 +114,15 @@ def line_density(z, nbins, n_electrons, nsmooth=2, ds=None):
         ds = (zmax - zmin) / nbins
     else:
         nbins = max(int(np.ceil((zmax - zmin) / ds - 1e-9)), 1)
-    pad = max(int(nsmooth), 0) + 2
+    pad = max(int(nsmooth), int(np.ceil(4.0 * gauss_bins)), 0) + 2
     edges = zmin + ds * np.arange(-pad, nbins + pad + 1)
     counts, _ = np.histogram(z, bins=edges)
     S = 0.5 * (edges[1:] + edges[:-1])
     lam = n_electrons * counts / (z.size * ds)
-    if nsmooth > 1:
+    if gauss_bins > 0.0:
+        from scipy.ndimage import gaussian_filter1d
+        lam = gaussian_filter1d(lam, gauss_bins, mode='constant')
+    elif nsmooth > 1:
         from scipy.signal import savgol_filter
         total = lam.sum()
         lam = np.clip(savgol_filter(lam, 2 * int(nsmooth) + 1, 2, mode='constant'), 0.0, None)
@@ -393,7 +404,8 @@ class CSR1D_params:
 
     def configure_params(self, nbins=300, nsmooth=2, kick_interp='spline', drift_cutoff=0.0,
                          record=False, bin_mode='extent', bin_quantile=0.05, bins_per_fwhm=20,
-                         max_bins=20000):
+                         max_bins=20000, smooth_frac=0.0, smooth_res_fwhm=0.05, smooth_quantile=0.005,
+                         smooth_margin=0.1):
         if kick_interp not in ('spline', 'linear'):
             raise ValueError(f"CSR_1D.kick_interp must be 'spline' or 'linear', got {kick_interp!r}")
         if int(nbins) < 10:
@@ -410,6 +422,10 @@ class CSR1D_params:
         self.bins_per_fwhm = float(bins_per_fwhm)
         self.max_bins = int(max_bins)
         self.nsmooth = int(nsmooth)
+        self.smooth_frac = float(smooth_frac)
+        self.smooth_res_fwhm = float(smooth_res_fwhm)
+        self.smooth_quantile = float(smooth_quantile)
+        self.smooth_margin = float(smooth_margin)
         self.kick_interp = kick_interp
         self.drift_cutoff = float(drift_cutoff)
         self.record = bool(record)
@@ -486,7 +502,19 @@ class CSR1D:
                     print(f'  [CSR1D] WARNING: bin_mode {p.bin_mode} wants ds = {ds:.3e} m, more than '
                           f'max_bins = {p.max_bins} across the beam; using ds = {ds_min:.3e} m')
                 ds = ds_min
-        S, ds, lam, dlam = line_density(self.beam.z, p.nbins, self.n_electrons, p.nsmooth, ds=ds)
+        gauss = 0.0
+        if p.smooth_frac > 0.0:
+            # the 2D recipe's z smoothing (DF_tracker_comoving quantile frame + smoothing_res_fwhm cap)
+            z = self.beam.z
+            lo, hi = np.quantile(z, [p.smooth_quantile, 1.0 - p.smooth_quantile])
+            sig = p.smooth_frac * (hi - lo) * (1.0 + 2.0 * p.smooth_margin)
+            if p.smooth_res_fwhm > 0.0:
+                sig = min(sig, p.smooth_res_fwhm * peak_fwhm(z))
+            ds0 = (z.max() - z.min()) / p.nbins if ds is None else ds
+            ds = max(min(ds0, sig / 4.0), (z.max() - z.min()) / p.max_bins)
+            gauss = sig / ds
+        S, ds, lam, dlam = line_density(self.beam.z, p.nbins, self.n_electrons, p.nsmooth, ds=ds,
+                                        gauss_bins=gauss)
         W = wake_1d(S, ds, lam, dlam, geom)
         if geom['case'] != 'none' and not getattr(self, '_warned_ds', False):
             gam = self.beam.init_energy / MC2

@@ -42,7 +42,7 @@ def main(names):
           f'{"eps_nx 1/3":>12s} {"spike sl":>10s} kicks  time')
     for n in names:
         path = GPU if os.path.exists(os.path.join(GPU, n + '.npz')) else M.RUNS
-        off = half_off(off1, n[-1]) if '_half' in n else off1
+        off = half_off(off1, n[-1]) if n[-6:-1] == '_half' else off1
         for tag in PZ0:
             if n.endswith('_' + tag):
                 off = big_off(off1, tag, np.load(os.path.join(path, n + '.npz'))['coords_end'])

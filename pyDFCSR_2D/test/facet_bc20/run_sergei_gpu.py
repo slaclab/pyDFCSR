@@ -151,6 +151,64 @@ OWN.update({
     'C_sx025b': (_c(dep=dict(xbins=880, smoothing_sigma=1.0)), 'C, x cell 0.025 sigma, smoothing 0.025 sigma'),
     'C_sx0125': (_c(dep=dict(xbins=880, smoothing_sigma=0.5)), 'C, x cell 0.025 sigma, smoothing 0.0125 sigma'),
 })
+# C2 = C with the z cap at 0.05 (0.025 roughens the long bunch: the 20k beam's frozen sampling structure); the
+# x' band half-width is proportional to the deposition window (bands.py: 0.5 (u_end - u_start) sigma_xi margin),
+# so a wider window spreads the same x' nodes over a wider band: scale the x' nodes with the window
+C2 = _c(dep=dict(smoothing_res_fwhm=0.05))
+
+
+def _c2(dep=None, integ=None):
+    return dict(C2, dep=dict(C2['dep'], **(dep or {})), integ=dict(C2['integ'], **(integ or {})))
+
+
+OWN.update({
+    'C2': (_c2(), 'C with z cap 0.05'),
+    'C2_xp': (_c2(integ=dict(xbins=220)), "C2, x' nodes scaled with the window (220 at 11 sigma)"),
+    'C2_x7': (_c2(dep=dict(xlim=7, xbins=140), integ=dict(xbins=140)), "C2, x window 7 sigma, x' nodes 140"),
+    'C2_x15': (_c2(dep=dict(xlim=15, xbins=300), integ=dict(xbins=300)), "C2, x window 15 sigma, x' nodes 300"),
+})
+# smoothness of the final recipe C2_xp: the mesh's x rows reach the sparse +-xi tails (mesh_x_quantile 0.002),
+# where the W maps show checkerboards (progress_facet_bc20.md 11e: use ~0.01), and the thin tail arc after
+# B2RE is coarsely sampled by 24 x 80; na2's smoother arc has 0.2 sigma x smoothing
+C2X = OWN['C2_xp'][0]
+
+
+def _c3(dep=None, csr=None):
+    return dict(C2X, dep=dict(C2X['dep'], **(dep or {})), csr=dict(C2X['csr'], **(csr or {})))
+
+
+OWN.update({
+    'C3': (_c3(csr=dict(mesh_x_quantile=0.01)), 'C2_xp, mesh x rows on the 1% quantiles'),
+    'C3_m40': (_c3(csr=dict(mesh_x_quantile=0.01, xbins=40, zbins=160)), 'C3, mesh 40 x 160'),
+    'C3_sx2': (_c3(dep=dict(smoothing_sigma=2.0), csr=dict(mesh_x_quantile=0.01)), 'C3, x smoothing 0.2 sigma'),
+    'C3_m40_sx2': (_c3(dep=dict(smoothing_sigma=2.0), csr=dict(mesh_x_quantile=0.01, xbins=40, zbins=160)),
+                   'C3, mesh 40 x 160, x smoothing 0.2 sigma'),
+})
+# 1D on the final recipe's kick schedule (C2_xp: KP_REF with kick_h_exit 0.05): the old line density
+# (peak bins, 20 per FWHM, Savitzky-Golay 2) and the 2D recipe's z smoothing (csr1d.py smooth_frac: Gaussian,
+# 26/1200 of the quantile window, capped at smooth_res_fwhm of the peak FWHM)
+D1 = dict(cls='1d', beam=B1M, sc=dict(C2X['sc']))
+OWN.update({
+    'd1_ref': (dict(D1, csr1d=dict(bin_mode='peak', bins_per_fwhm=20)), '1D, peak bins 20/FWHM, Savitzky-Golay 2'),
+    'd1_g': (dict(D1, csr1d=dict(bin_mode='peak', bins_per_fwhm=20, smooth_frac=26 / 1200, smooth_res_fwhm=0.05)),
+             '1D, the 2D recipe z smoothing'),
+    'd1_g_half': (dict(D1, csr1d=dict(bin_mode='peak', bins_per_fwhm=20, smooth_frac=13 / 1200, smooth_res_fwhm=0.05)),
+                  '1D, half the 2D recipe z smoothing'),
+    'd1_g_cap025': (dict(D1, csr1d=dict(bin_mode='peak', bins_per_fwhm=20, smooth_frac=26 / 1200,
+                                        smooth_res_fwhm=0.025)), '1D, the 2D recipe z smoothing, cap 0.025'),
+})
+# the chirp scan (2026-12-15): Sergei's beam with its linear chirp scaled by f (chirp.py, the same
+# definition as tao_bc20.py's chirp runs), 2D with the final recipe C3_m40, 2D without the transverse
+# force, 1D with the 2D recipe's z smoothing (d1_g), and CSR off (the emittance reference)
+SCAN_F = (0.90, 0.95, 0.98, 1.00, 1.02, 1.05, 1.10)
+C3M = OWN['C3_m40'][0]
+for _f in SCAN_F:
+    _b = f'input/facet_bc20_beam_1000000_chirp{_f:.3f}.txt'
+    OWN[f'scan_2d_f{_f:.3f}'] = (dict(C3M, beam=_b), f'scan: 2D, chirp x {_f:.2f}')
+    OWN[f'scan_2dnoT_f{_f:.3f}'] = (dict(C3M, beam=_b, transverse=0), f'scan: 2D without the transverse force, chirp x {_f:.2f}')
+    OWN[f'scan_1d_f{_f:.3f}'] = (dict(OWN['d1_g'][0], beam=_b), f'scan: 1D, chirp x {_f:.2f}')
+    OWN[f'scan_off_f{_f:.3f}'] = (dict(OWN['d1_g'][0], beam=_b, csr=dict(compute_CSR=0, apply_CSR=0)),
+                                  f'scan: CSR off, chirp x {_f:.2f}')
 for _n in (2, 4):
     _b = f'input/facet_bc20_beam_{_n}000000.txt'
     OWN[f'C_{_n}M'] = (_c(beam=_b), f'C with {_n}M particles')

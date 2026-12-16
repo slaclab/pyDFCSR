@@ -42,12 +42,38 @@ for _sp in (1, 4, 8):
     RUNS[f'tao_csr_nb1024_span{_sp}'] = dict(isr=False, csr=True, sc=False, wakes=False, n_bin=1024, span=_sp)
 
 
+# chirp scan (chirp.py): 1D CSR at the converged binning (n_bin 1024, progress_facet_bc20.md 7e) and CSR off,
+# on Sergei's beam with its linear chirp scaled by f
+for _f in (0.90, 0.95, 0.98, 1.00, 1.02, 1.05, 1.10):
+    RUNS[f'tao_csr_nb1024_chirp{_f:.3f}'] = dict(isr=False, csr=True, sc=False, wakes=False, n_bin=1024, chirp=_f)
+    RUNS[f'tao_off_chirp{_f:.3f}'] = dict(isr=False, csr=False, sc=False, wakes=False, chirp=_f)
+
+
+def chirp_beam(src, dst, f, p0c):
+    """Sergei's BEGBC20 beam with its linear chirp scaled by f (chirp.py), as an openPMD file for Tao."""
+    from pmd_beamphysics import ParticleGroup
+    import chirp as CH
+    P = ParticleGroup(src)
+    c = 299792458.0
+    z = -P.beta * c * (P.t - P.t.mean())                # Bmad z at fixed s (export_bc20.py convention)
+    p = P.p
+    p_new = p0c * (1.0 + CH.apply(z, p / p0c - 1.0, f))
+    data = dict(P.data)
+    data['pz'] = np.sqrt(np.maximum(p_new ** 2 - P.px ** 2 - P.py ** 2, 0.0))
+    ParticleGroup(data=data).write(dst)
+
+
 def main(name):
     r = RUNS[name]
     tf = lambda b: 'T' if b else 'F'
     tmp = tempfile.mkdtemp(prefix='bc20_')
     for f in ('lattice.bmad', 'beam_BEGBC20.h5'):
         shutil.copy(os.path.join(SRC, f), tmp)
+    if r.get('chirp', 1.0) != 1.0:
+        t0 = Tao(f"-lat {tmp}/lattice.bmad -noplot -noinit")
+        chirp_beam(os.path.join(SRC, 'beam_BEGBC20.h5'), os.path.join(tmp, 'beam_BEGBC20.h5'), r['chirp'],
+                   t0.ele_gen_attribs('BEGBC20')['P0C'])
+        del t0
     tao = Tao(f"-lat {tmp}/lattice.bmad -noplot -noinit")
     cmds = [
         f"set bmad_com radiation_fluctuations_on = {tf(r['isr'])}",

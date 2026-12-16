@@ -43,7 +43,12 @@ LABEL = {'dfcsr_2d_q': '2D quantile frame', 'dfcsr_2d': '2D, old rms grids',
          'dfcsr_2d_peak_1M': '2D peak frame, 1M particles', 'dfcsr_1d_1M': '1D, 1M particles',
          'dfcsr_2d_peak_1M_sz6.5cap_m40_k115': '2D peak frame 1M, z smoothing 6.5 bins capped, 12x40 mesh, 116 kicks',
          'dfcsr_2d_peak_1M_sz6.5cap_m40_k115_b1reW1': '2D peak 1M, 116 kicks; F = W1 only from the B1RE entrance',
-         'dfcsr_2d_peak_1M_ref': '2D peak 1M reference: hybrid 269 kicks, adaptive near nodes'}
+         'dfcsr_2d_peak_1M_ref': '2D peak 1M reference: hybrid 269 kicks, adaptive near nodes',
+         'C': '2D converged candidate C (quantile 1200 z, 24x80 mesh, x 0.1σ)',
+         'C2_xp': '2D final recipe C2_xp (quantile 1200 z, 24x80 mesh, x 0.1σ, z cap 0.05, ±11σ, 220 x\u2032)',
+         'C3_m40': '2D C3_m40 (C2_xp, mesh 40x160 with x rows on the 1% quantiles)',
+         'C3_m40_sx2': '2D C3_m40 with x smoothing 0.2σ',
+         'pk_ref': '2D Nov recipe on the current code (peak frame, 12x40 mesh)'}
 RUN, CMP, RUN1 = 'dfcsr_2d_q', 'dfcsr_2d', 'dfcsr_1d_pk20'
 UNIFORM_FRAC = 0.3
 # kicks to show: (target s [m], short label)
@@ -60,7 +65,9 @@ plt.rcParams.update({'font.size': 8, 'figure.facecolor': SURF, 'axes.facecolor':
 
 
 def newest(pattern):
-    f = sorted(glob.glob(os.path.join(RUNS, pattern)), key=os.path.getmtime)
+    # the CPU runs (runs/) and the GPU runs of the 2026-12 study (runs_gpu/, progress_facet_bc20.md 12)
+    f = sorted(glob.glob(os.path.join(RUNS, pattern)) + glob.glob(os.path.join(RES, 'runs_gpu', pattern)),
+               key=os.path.getmtime)
     return f[-1]
 
 
